@@ -1,0 +1,6 @@
+# LiteLLM model for the simulated customer; live calls may require credentials.
+user_model: ${oc.env:TAU2_USER_MODEL}
+user_model_args:
+  timeout: 60
+max_steps: 100
+max_inflight: 4

@@ -2,9 +2,15 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-Train a flow policy from scratch on RLinf's MuJoCo-Warp HalfCheetah. The policy reads 17 state values and sends six bounded actuator commands per step. The recipe uses the FSDP actor, Hugging Face rollout worker and GAE at [RLinf commit 28dea4ba](https://github.com/RLinf/RLinf/commit/28dea4ba95a40111eb9e2c227d86fb63d329d083).
+Train a [Flow Policy Optimization (FPO)](https://flowreinforce.github.io/) policy from scratch on MuJoCo-Warp HalfCheetah with [RLinf 28dea4ba](https://github.com/RLinf/RLinf/commit/28dea4ba95a40111eb9e2c227d86fb63d329d083). Training uses an FSDP actor, a Hugging Face rollout worker and GAE.
 
-The actor estimates the FPO ratio by scoring the sampled action with the old and new policies at the same noise and flow times. For each noise and time pair, the loss subtracts the new flow-matching error from the old one, clips the difference to `[-3, 3]`, averages over probes, then exponentiates and applies PPO-style ratio clipping. This follows the authors' [Gridworld estimator](https://github.com/akanazawa/fpo/tree/main/gridworld). The evaluation policy starts its flow at zero for reproducible actions. [Paper and demonstrations](https://flowreinforce.github.io/)
+The actor scores the same action under the old and new policies using the same noise and flow time for each sample (probe). Following the authors' [Gridworld estimator](https://github.com/akanazawa/fpo/tree/main/gridworld), FPO clips each old-minus-new flow-matching error difference to `[-3, 3]`, averages the differences over probes, then exponentiates and applies PPO ratio clipping.
+
+## Scope
+
+This single-GPU example takes 17 state values and returns one bounded six-dimensional action per step (`num_action_chunks=1`). Keep `algorithm.logprob_type=null` to preserve individual probe scores and `entropy_bonus=0` because the policy has no entropy estimator.
+
+Sampling uses temperature 1.0. Deterministic evaluation starts from zero noise. The short runs below verify training and evaluation. Measuring convergence requires longer runs across multiple seeds.
 
 ## Install
 
@@ -15,7 +21,7 @@ git clone https://github.com/RLinf/RLinf.git ../RLinf-fpo-core &&
   git -C ../RLinf-fpo-core checkout --detach 28dea4ba95a40111eb9e2c227d86fb63d329d083
 ```
 
-Start each Bash session in the Hub root. The following checks the RLinf revision, enters the checkout and configures the extension that registers `algorithm.loss_type=fpo`. Continue after the check succeeds.
+Start each Bash session in the Hub root. This block checks the revision and **changes the working directory to `../RLinf-fpo-core`**. Run all remaining commands there after the check succeeds. Outputs go to `results/` in that checkout.
 
 ```bash
 fpo_project="$PWD/algorithms/fpo"
@@ -31,14 +37,14 @@ else
 fi
 ```
 
-For GPU training, install the MuJoCo-Warp environment on a CUDA host. In later sessions, activate it with `source .venv/bin/activate`.
+For GPU training, install RLinf's MuJoCo-Warp environment once. It supplies all training dependencies for the revision in [requirements.txt](requirements.txt). The default installation uses PyTorch 2.11.0. The A40 smoke test below used a separate PyTorch 2.6.0+cu124 environment.
 
 ```bash
 bash requirements/install.sh embodied --env mujoco_warp &&
   source .venv/bin/activate
 ```
 
-For CPU-only verification on Linux, create a separate Python 3.10 environment in the same RLinf checkout. In later sessions, activate it with `source .venv-fpo-cpu/bin/activate`.
+For CPU verification on Linux, create a separate Python 3.10 environment in the same checkout. You can skip the CUDA installation for CPU tests.
 
 ```bash
 python3.10 -m venv .venv-fpo-cpu &&
@@ -51,23 +57,27 @@ python3.10 -m venv .venv-fpo-cpu &&
 
 ## Usage
 
-Launch the single-GPU recipe in the same shell. It collects 64 steps from each of 32 environments per rollout. The policy generates an action in eight Euler steps and estimates the ratio with eight independent noise and time pairs. Set `actor.model.num_flow_steps` or `actor.model.num_cfm_samples` to change those counts.
+Activate the GPU environment. `RLINF_EXT_MODULE=rlinf_fpo` registers `algorithm.loss_type=fpo` and `actor.model.model_type=fpo_flow` in each worker. The `rlinf_fpo.train` entry point also registers both in the driver before RLinf validates the configuration.
+
+Run the full training command below or skip to the short comparison. The default configuration collects 64 steps from each of 32 environments per rollout. The policy generates each action in eight Euler steps (`actor.model.num_flow_steps`). FPO estimates its ratio from eight probes (`actor.model.num_cfm_samples`).
 
 ```bash
+source .venv/bin/activate
 python -m rlinf_fpo.train --config-path "$FPO_PROJECT/configs" \
   --config-name mujoco_warp_fpo runner.logger.log_path="$PWD/results"
 ```
 
 Each completed rollout adds 2,048 training environment steps. TensorBoard records a finite `train/actor/policy_loss` and `train/actor/fpo_ratio` after the first update.
 
-Run both policies with the same short-training budget of 256 environment steps per rollout. After three rollouts, each policy runs two 1,000-step evaluation episodes. Open the URL printed by TensorBoard to see separate FPO and Gaussian PPO runs.
+For a short comparison, run FPO and Gaussian PPO on one GPU. Each policy collects 256 steps per rollout for three rollouts and then runs two 1,000-step evaluation episodes.
 
 ```bash
+source .venv/bin/activate
 short_run=(
   runner.max_epochs=3 runner.max_steps=3 runner.val_check_interval=3 runner.save_interval=3
   env.train.total_num_envs=8 env.train.max_steps_per_rollout_epoch=32
   env.eval.total_num_envs=2 env.eval.max_steps_per_rollout_epoch=1000
-  actor.global_batch_size=64 actor.micro_batch_size=64 actor.model.hidden_dim=64
+  actor.global_batch_size=64 actor.micro_batch_size=64
   algorithm.update_epoch=2 rollout.enable_torch_compile=false
 )
 mkdir -p "$PWD/results" &&
@@ -75,38 +85,44 @@ mkdir -p "$PWD/results" &&
   python -m rlinf_fpo.train --config-path "$FPO_PROJECT/configs" \
     --config-name mujoco_warp_fpo "${short_run[@]}" "runner.logger.log_path=$comparison_dir/fpo" &&
   python "$EMBODIED_PATH/train_embodied_agent.py" --config-name mujoco_warp_ppo_mlp \
-    "${short_run[@]}" "runner.logger.log_path=$comparison_dir/ppo" &&
-  tensorboard --logdir "$comparison_dir"
+    "${short_run[@]}" "runner.logger.log_path=$comparison_dir/ppo"
+```
+
+After both jobs finish, start TensorBoard in the same shell. Open the URL it prints and press Ctrl+C to stop the server.
+
+```bash
+tensorboard --logdir "$comparison_dir"
 ```
 
 ## Verification
 
-With the same checkout and exports, run the CPU tests.
+From the RLinf checkout with the exports above, activate the CPU environment and run the tests.
 
 ```bash
+source .venv-fpo-cpu/bin/activate
 python -m pytest -q "$FPO_PROJECT/tests"
 ```
 
-The test run on CPU with PyTorch 2.8.0 reported `8 passed`. The tests cover the paired score and its gradient, masking, action bounds, train and eval rollout, GAE and an optimizer update through RLinf's loss registry.
+On CPU with PyTorch 2.8.0, all 38 tests passed. They cover paired scores and gradients, masking, action bounds, driver and worker registration, invalid configurations, rollout modes and a GAE update through RLinf's loss registry.
 
-### Single-GPU training
+### Single-GPU smoke test
 
-We ran the comparison twice on one NVIDIA A40 with PyTorch 2.6.0+cu124, MuJoCo-Warp 3.17.0 and Warp 1.16.0. Running both policies took 5 min 52 s on December 4 and 5 min 31 s on December 8. The second run used the revised deterministic evaluation path. Each return is the mean of two 1,000-step episodes. All logged scalars and checkpoint weights were finite.
+The December 8 reference run took 5 min 31 s for both policies on one NVIDIA A40 with PyTorch 2.6.0+cu124, MuJoCo-Warp 3.17.0 and Warp 1.16.0. Returns are means over two 1,000-step episodes. All logged scalars and checkpoint weights were finite.
 
-| Policy | Training steps per run | Adam updates per run | Dec 4 mean return | Dec 8 mean return |
-|---|---:|---:|---:|---:|
-| FPO | 768 | 24 | −338.59 | 99.55 |
-| Gaussian PPO | 768 | 24 | −0.88 | −0.68 |
+| Policy | Training steps | Adam updates | Mean return |
+|---|---:|---:|---:|
+| FPO | 768 | 24 | 99.55 |
+| Gaussian PPO | 768 | 24 | −0.68 |
 
-Both policies used environment seed 42 and `actor.seed=1234` for minibatch shuffling. At the pinned RLinf revision, weight initialization and rollout sampling use the workers’ random number generators. The ordering changed across the two short runs. FPO had 11,526 parameters and Gaussian PPO had 274,188.
+Both policies used environment seed 42 and `actor.seed=1234` for minibatch shuffling. Each worker uses its own random number generator for weight initialization and rollout sampling. FPO had 11,526 parameters and Gaussian PPO had 274,188.
 
 ### CPU simulation
 
-In the CPU environment, run the single-process HalfCheetah comparison. The model seed is 1234 and the environment seed is 42. Each policy collects 384 training steps and takes 12 AdamW updates.
+With the CPU environment active, run the single-process HalfCheetah comparison. The script reads the model and optimizer settings from [the training config](configs/mujoco_warp_fpo.yaml). It uses model seed 1234 and environment seed 42. Each policy collects 384 training steps and takes 12 AdamW updates.
 
 ```bash
 mkdir -p results &&
-  (cd results && python -m rlinf_fpo.cpu_benchmark --output cpu-comparison.json)
+  (cd results && python "$FPO_PROJECT/tests/cpu_benchmark.py" --output cpu-comparison.json)
 ```
 
 The JSON records the mean and individual returns for four full 1,000-step episodes at each evaluation. Every evaluation uses the same four reset IDs (10000–10003). The observed mean returns were as follows.

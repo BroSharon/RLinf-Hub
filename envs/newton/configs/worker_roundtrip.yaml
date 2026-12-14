@@ -1,0 +1,30 @@
+cluster:
+  num_nodes: 1
+  component_placement:
+    env, rollout:
+      node_group: node
+      placement: "0"
+
+runner:
+  only_eval: true
+
+env:
+  group_name: NewtonEnv
+  eval:
+    env_type: newton
+    device: cpu
+    total_num_envs: 4
+    auto_reset: true
+    max_episode_steps: 6
+    max_steps_per_rollout_epoch: 12
+    rollout_epoch: 1
+    video_cfg:
+      save_video: false
+
+rollout:
+  group_name: NewtonRollout
+  pipeline_stage_num: 1
+  model:
+    model_type: fixed_actions
+    num_action_chunks: 4
+    action_dim: 3

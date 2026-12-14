@@ -1,0 +1,19 @@
+rollout_backend: sglang
+tensor_parallel_size: 1
+pipeline_parallel_size: 1
+# Both rollout and actor initialize from this checkpoint.
+# Set RETAIL_MODEL_PATH before launching.
+model:
+  model_path: ${oc.env:RETAIL_MODEL_PATH}
+  precision: bf16
+  trust_remote_code: false
+detokenize: false
+return_logprobs: false
+max_running_requests: 8
+cuda_graph_max_bs: 8
+sglang:
+  backend_type: engine
+  attention_backend: triton
+  use_torch_compile: false
+  torch_compile_max_bs: 8
+  decode_log_interval: 1000

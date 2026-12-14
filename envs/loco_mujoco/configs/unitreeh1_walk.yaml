@@ -1,0 +1,30 @@
+backend: cpu
+num_envs: 1
+worker_gpu_rank: 0
+seed: 0
+iterations: 1
+output_dir: outputs/unitreeh1-walk
+ppo:
+  num_steps_per_env: 24
+  save_interval: 1
+  logger: tensorboard
+  obs_groups:
+    actor: [policy]
+    critic: [policy]
+  actor:
+    class_name: MLPModel
+    hidden_dims: [128, 64]
+    activation: elu
+    distribution_cfg:
+      class_name: GaussianDistribution
+      init_std: 0.2
+  critic:
+    class_name: MLPModel
+    hidden_dims: [128, 64]
+    activation: elu
+  algorithm:
+    class_name: PPO
+    num_learning_epochs: 2
+    num_mini_batches: 4
+    gamma: 0.99
+    lam: 0.95

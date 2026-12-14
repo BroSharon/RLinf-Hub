@@ -12,17 +12,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import math
 from typing import Any
 
 import torch
 from omegaconf import DictConfig
+from rlinf.models.embodiment.base_policy import BasePolicy, ForwardType
+from rlinf.models.embodiment.modules.value_head import ValueHead
 from torch import Tensor, nn
 
-from rlinf.models.embodiment.base_policy import BasePolicy
-from rlinf.models.embodiment.modules.value_head import ValueHead
 
-
-class FPOPolicy(BasePolicy, nn.Module):
+class FPOPolicy(nn.Module, BasePolicy):
     """State-conditioned Euler flow and value head for one continuous action."""
 
     def __init__(self, cfg: DictConfig) -> None:
@@ -34,33 +34,38 @@ class FPOPolicy(BasePolicy, nn.Module):
         self.num_cfm_samples = cfg.get("num_cfm_samples", 8)
         hidden_dim = cfg.get("hidden_dim", 64)
         if self.num_action_chunks != 1:
-            raise ValueError("FPO requires num_action_chunks=1.")
-        if not cfg.get("add_value_head", True):
-            raise ValueError("FPO with GAE requires add_value_head=True.")
-        if (
-            min(
-                self.obs_dim,
-                self.action_dim,
-                hidden_dim,
-                self.num_flow_steps,
-                self.num_cfm_samples,
-            )
-            < 1
-        ):
             raise ValueError(
-                "Model dimensions, num_flow_steps and num_cfm_samples must be positive."
+                f"FPO requires num_action_chunks=1, got {self.num_action_chunks!r}."
             )
+        add_value_head = cfg.get("add_value_head", True)
+        if add_value_head is not True:
+            raise ValueError(
+                f"FPO requires add_value_head=True, got {add_value_head!r}."
+            )
+        for name, value in (
+            ("obs_dim", self.obs_dim),
+            ("action_dim", self.action_dim),
+            ("hidden_dim", hidden_dim),
+            ("num_flow_steps", self.num_flow_steps),
+            ("num_cfm_samples", self.num_cfm_samples),
+        ):
+            if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+                raise ValueError(
+                    f"Expected a positive integer for {name}, got {value!r}."
+                )
 
         low = torch.as_tensor(cfg.get("action_low", -1.0), dtype=torch.float32)
         high = torch.as_tensor(cfg.get("action_high", 1.0), dtype=torch.float32)
-        for bound in (low, high):
+        for name, bound in (("action_low", low), ("action_high", high)):
             if bound.ndim != 0 and bound.shape != (self.action_dim,):
                 raise ValueError(
-                    f"Action bounds must be scalars or vectors of length {self.action_dim}."
+                    f"Expected {name} to be a scalar or vector of length "
+                    f"{self.action_dim}, got shape {tuple(bound.shape)}."
                 )
         if not (low.isfinite().all() and high.isfinite().all() and (low < high).all()):
             raise ValueError(
-                "Expected finite action bounds with action_low < action_high."
+                "Expected finite action bounds with action_low < action_high, "
+                f"got action_low={low.tolist()} and action_high={high.tolist()}."
             )
         self.register_buffer("action_scale", (high - low) / 2)
         self.register_buffer("action_bias", (high + low) / 2)
@@ -112,14 +117,33 @@ class FPOPolicy(BasePolicy, nn.Module):
         env_obs: dict[str, Any],
         do_sample: bool = True,
         temperature: float = 1.0,
+        mode: str | None = None,
         **kwargs: Any,
     ) -> tuple[Tensor, dict[str, Any]]:
-        """Roll out the flow and retain paired CFM probes for actor minibatches."""
+        """Sample at unit temperature or use zero initial noise for evaluation.
+
+        The HF worker omits mode for custom policies. It passes do_sample=False
+        with a nonpositive temperature for evaluation and 1.0 for training.
+        """
+        if mode not in (None, "train", "eval"):
+            raise ValueError(f"Expected mode='train', 'eval' or None, got {mode!r}.")
+        is_eval = mode == "eval" or (
+            mode is None and not do_sample and temperature <= 0
+        )
+        if not math.isfinite(temperature) or (
+            temperature != 1.0 and not (is_eval and temperature <= 0)
+        ):
+            raise ValueError(
+                "FPO requires temperature=1.0 for training or a nonpositive "
+                f"temperature for deterministic evaluation, got {temperature!r}."
+            )
         states = self._states(env_obs)
         batch = states.shape[0]
         shape = (batch, self.action_dim)
         action = (
-            states.new_empty(shape).normal_() if do_sample else states.new_zeros(shape)
+            states.new_empty(shape).normal_()
+            if do_sample and not is_eval
+            else states.new_zeros(shape)
         )
         for step in range(self.num_flow_steps):
             t = states.new_full((batch, 1), step / self.num_flow_steps)
@@ -130,9 +154,7 @@ class FPOPolicy(BasePolicy, nn.Module):
             )
         env_action = self.action_bias + self.action_scale * action.clamp(-1, 1)
         actions = env_action[:, None, :]
-        # The HF worker uses a nonpositive temperature for deterministic evaluation
-        # and 1.0 for deterministic training, which still needs actor replay inputs.
-        if not do_sample and temperature <= 0:
+        if is_eval:
             return actions, {}
 
         probes = (batch, self.num_cfm_samples)
@@ -148,6 +170,16 @@ class FPOPolicy(BasePolicy, nn.Module):
             "prev_values": self.value_head(states).float(),
             "forward_inputs": inputs,
         }
+
+    def forward(
+        self, forward_type: ForwardType = ForwardType.DEFAULT, **kwargs: Any
+    ) -> dict[str, Tensor]:
+        """Dispatch RLinf's default actor pass for paired flow scoring."""
+        if forward_type != ForwardType.DEFAULT:
+            raise NotImplementedError(
+                f"FPO supports ForwardType.DEFAULT only, got {forward_type!r}."
+            )
+        return self.default_forward(**kwargs)
 
     def default_forward(
         self,

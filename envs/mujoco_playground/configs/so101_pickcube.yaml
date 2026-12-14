@@ -1,0 +1,13 @@
+device: cpu
+worker_gpu_rank: 0
+resume_path: null
+num_envs: 4
+seed: 42
+iterations: 1
+output_dir: outputs/so101-pickcube
+
+hydra:
+  job:
+    chdir: false
+  run:
+    dir: ${output_dir}/hydra

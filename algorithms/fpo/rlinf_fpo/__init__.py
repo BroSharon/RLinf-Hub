@@ -12,12 +12,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""RLinf extension entry point for Flow Policy Optimization."""
+
+__all__ = ["register"]
+
 
 def register() -> None:
     """Register the FPO objective and continuous-action policy in this process."""
+    from rlinf.algorithms.registry import register_policy_loss
     from rlinf.models import register_model
 
-    from . import loss  # noqa: F401
+    from .loss import compute_fpo_loss
     from .policy import build_fpo_policy
 
+    register_policy_loss("fpo")(compute_fpo_loss)
     register_model("fpo_flow", build_fpo_policy, category="embodied", force=True)

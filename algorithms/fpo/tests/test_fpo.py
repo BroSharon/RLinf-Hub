@@ -13,18 +13,26 @@
 # limitations under the License.
 
 import math
+import os
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+import rlinf
 import torch
 from hydra import compose, initialize_config_dir
 from omegaconf import OmegaConf
-
-import rlinf
-from rlinf.algorithms.registry import calculate_adv_and_returns, policy_loss
+from rlinf.algorithms.registry import (
+    LOSS_REGISTRY,
+    calculate_adv_and_returns,
+    get_policy_loss,
+    policy_loss,
+)
 from rlinf.config import validate_env_policy_fields
 from rlinf.data.schema.embodied_types import PolicyOutput
 from rlinf.models import get_model
+from rlinf.models.embodiment.base_policy import ForwardType
 from rlinf.scheduler.cluster.utils import load_user_extension_module
 from rlinf.workers.rollout.hf.huggingface_worker import MultiStepRolloutWorker
 
@@ -40,8 +48,9 @@ def registered(monkeypatch):
 
 @pytest.fixture
 def cfg(monkeypatch):
-    core_root = Path(rlinf.__file__).resolve().parents[1]
-    monkeypatch.setenv("EMBODIED_PATH", str(core_root / "examples/embodiment"))
+    if "EMBODIED_PATH" not in os.environ:
+        core_root = Path(rlinf.__file__).resolve().parents[1]
+        monkeypatch.setenv("EMBODIED_PATH", str(core_root / "examples/embodiment"))
     with initialize_config_dir(version_base="1.1", config_dir=str(PROJECT / "configs")):
         recipe = compose(config_name="mujoco_warp_fpo")
     OmegaConf.resolve(recipe)
@@ -53,6 +62,153 @@ def cpu_model_cfg(cfg):
     return OmegaConf.create(
         {**OmegaConf.to_container(cfg.actor.model), "load_to_device": False}
     )
+
+
+def test_register_restores_hooks_after_registry_reset(
+    monkeypatch, cpu_model_cfg, loss_inputs
+):
+    from rlinf_fpo import register
+    from rlinf_fpo.policy import FPOPolicy
+
+    monkeypatch.delitem(LOSS_REGISTRY, "fpo")
+    register()
+    register()
+    loss, _ = get_policy_loss("fpo")(**loss_inputs)
+    assert loss.item() == pytest.approx(-1.0)
+    assert isinstance(get_model(cpu_model_cfg), FPOPolicy)
+
+
+def test_launcher_registers_before_calling_trainer(monkeypatch, cfg):
+    from rlinf_fpo.train import main
+
+    calls = []
+
+    def train_main(recipe):
+        assert os.environ["RLINF_EXT_MODULE"] == "rlinf_fpo"
+        assert callable(get_policy_loss(recipe.algorithm.loss_type))
+        calls.append(recipe)
+
+    monkeypatch.delenv("RLINF_EXT_MODULE")
+    monkeypatch.delitem(LOSS_REGISTRY, "fpo")
+    monkeypatch.setitem(
+        sys.modules,
+        "examples.embodiment.train_embodied_agent",
+        SimpleNamespace(main=train_main),
+    )
+    main(cfg)
+    assert len(calls) == 1 and calls[0] is cfg
+
+
+def test_launcher_rejects_extension_conflict(monkeypatch, cfg):
+    from rlinf_fpo.train import main
+
+    monkeypatch.setenv("RLINF_EXT_MODULE", "another_extension")
+    with pytest.raises(ValueError, match="RLINF_EXT_MODULE.*another_extension"):
+        main(cfg)
+    assert os.environ["RLINF_EXT_MODULE"] == "another_extension"
+
+
+def test_launcher_rejects_reduction_before_core_consumes_logprob_type(cfg):
+    from rlinf_fpo.train import main
+
+    # Six probes and six actions would silently reduce to a single column.
+    cfg.actor.model.num_cfm_samples = cfg.actor.model.action_dim
+    cfg.algorithm.logprob_type = "action_level"
+    with pytest.raises(ValueError, match="logprob_type=null.*action_level"):
+        main(cfg)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("num_action_chunks", 2),
+        ("add_value_head", False),
+        ("obs_dim", 0),
+        ("action_dim", -1),
+        ("hidden_dim", 0),
+        ("num_flow_steps", 1.5),
+        ("num_cfm_samples", 0),
+        ("action_low", [0.0, 0.0]),
+        ("action_high", math.inf),
+        ("action_low", 1.0),
+    ],
+)
+def test_invalid_model_config_names_failed_field(cpu_model_cfg, name, value):
+    cpu_model_cfg[name] = value
+    with pytest.raises(ValueError, match=name):
+        get_model(cpu_model_cfg)
+
+
+def test_policy_rejects_unsupported_inputs(cpu_model_cfg):
+    model = get_model(cpu_model_cfg)
+    obs = {"states": torch.zeros(1, cpu_model_cfg.obs_dim)}
+    with pytest.raises(ValueError, match="states shaped"):
+        model.predict_action_batch({"states": torch.zeros(2, 3)})
+    with pytest.raises(ValueError, match="temperature.*0.5"):
+        model.predict_action_batch(obs, do_sample=True, temperature=0.5)
+    with pytest.raises(ValueError, match="mode.*invalid"):
+        model.predict_action_batch(obs, mode="invalid")
+    with pytest.raises(NotImplementedError, match="ForwardType.DEFAULT"):
+        model(forward_type=ForwardType.SFT)
+
+
+def test_explicit_eval_is_deterministic_without_hf_sampling_kwargs(cpu_model_cfg):
+    model = get_model(cpu_model_cfg)
+    obs = {"states": torch.zeros(2, cpu_model_cfg.obs_dim)}
+    rng = torch.get_rng_state()
+    actions, info = model.predict_action_batch(obs, mode="eval")
+    expected, _ = model.predict_action_batch(obs, do_sample=False, temperature=0.0)
+    torch.testing.assert_close(actions, expected)
+    assert info == {}
+    assert torch.equal(torch.get_rng_state(), rng)
+
+
+@pytest.fixture
+def loss_inputs():
+    return {
+        "logprobs": torch.zeros(2, 6),
+        "old_logprobs": torch.zeros(2, 6),
+        "advantages": torch.ones(2, 1, dtype=torch.float64),
+        "values": torch.zeros(2, 1),
+        "prev_values": torch.zeros(2, 1),
+        "returns": torch.zeros(2, 1),
+        "clip_ratio_low": 0.2,
+        "clip_ratio_high": 0.2,
+        "value_clip": 0.2,
+        "huber_delta": 10.0,
+    }
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "message"),
+    [
+        ("logprob_type", "action_level", "logprob_type=null"),
+        ("logprobs", torch.zeros(2, 1), "matching"),
+        ("advantages", torch.zeros(2, 2), "advantages"),
+        ("clip_ratio_low", 1.1, "clip_ratio_low"),
+        ("clip_ratio_high", math.inf, "clip_ratio_high"),
+        ("rollout_logprobs", torch.zeros(2, 6), "rollout_logprobs"),
+        ("returns", None, "GAE"),
+        ("prev_values", None, "GAE"),
+        ("values", None, "GAE"),
+        ("value_clip", -1, "value_clip"),
+        ("value_clip", None, "value_clip"),
+        ("huber_delta", 0, "huber_delta"),
+        ("huber_delta", None, "huber_delta"),
+    ],
+)
+def test_invalid_loss_inputs(loss_inputs, name, value, message):
+    loss_inputs[name] = value
+    with pytest.raises(ValueError, match=message):
+        get_policy_loss("fpo")(**loss_inputs)
+
+
+def test_loss_task_and_score_dtype(loss_inputs):
+    objective = get_policy_loss("fpo")
+    with pytest.raises(NotImplementedError, match="task_type.*reasoning"):
+        objective(task_type="reasoning", **loss_inputs)
+    loss, _ = objective(**loss_inputs)
+    assert loss.dtype == torch.float32
 
 
 def dispatch(current, previous, advantages, values, prev_values, returns, **kwargs):
@@ -280,13 +436,13 @@ def test_half_cheetah_rollout_replay_and_update(cfg, cpu_model_cfg, rollout_work
     torch.testing.assert_close(old_scores, torch.stack(expected_scores, dim=1))
     model = get_model(cpu_model_cfg).train()
     model.load_state_dict(rollout_model.state_dict())
-    forward_kwargs = dict(
-        forward_inputs=replay,
-        compute_logprobs=True,
-        compute_entropy=False,
-        compute_values=True,
-        use_cache=False,
-    )
+    forward_kwargs = {
+        "forward_inputs": replay,
+        "compute_logprobs": True,
+        "compute_entropy": False,
+        "compute_values": True,
+        "use_cache": False,
+    }
     output = model(**forward_kwargs)
     torch.testing.assert_close(output["logprobs"], old_scores)
     torch.testing.assert_close(output["values"], packet.prev_values)

@@ -1,0 +1,196 @@
+# Adapted from RLinf c554a1a examples/reasoning/config/math/qwen2.5-1.5b-grpo-fsdp.yaml.
+defaults:
+- _self_
+- override hydra/job_logging: stdout
+hydra:
+  run:
+    dir: .
+  output_subdir: null
+cluster:
+  num_nodes: 1
+  component_placement:
+    actor,rollout,reward: all
+runner:
+  task_type: reasoning
+  logger:
+    log_path: ${runner.output_dir}/${runner.experiment_name}
+    project_name: rlinf
+    experiment_name: ${runner.experiment_name}
+    logger_backends:
+    - tensorboard
+  max_epochs: 1
+  max_steps: 2
+  val_check_interval: -1
+  save_interval: 2
+  seq_length: 1536
+  enable_dynamic_batch_size: false
+  max_tokens_per_mbs: 1536
+  resume_dir: null
+  experiment_name: rloo-qwen2.5-math-1.5b
+  output_dir: ${oc.env:RLOO_OUTPUT_DIR,./outputs/rloo}
+  use_training_pipeline: false
+algorithm:
+  group_size: 4
+  n_minibatches: 1
+  training_batch_size_per_gpu: 1
+  rollout_batch_size_per_gpu: null
+  logprob_forward_micro_batch_size: 1
+  val_rollout_batch_size_per_gpu: 4
+  recompute_logprobs: true
+  shuffle_rollout: false
+  loss_type: rloo
+  # All sampled completions count toward the batch mean, including empty ones.
+  loss_agg_func: rloo-completion-mean
+  kl_beta: 0.0
+  kl_penalty_type: low_var_kl
+  ratio_clip_eps: 0.2
+  entropy_bonus: 0.0
+  calculate_entropy: false
+  clip_ratio_c: null
+  clip_ratio_low: null
+  clip_ratio_high: null
+  adv_type: rloo
+  normalize_advantages: false
+  early_stop_imp_ratio: 5.0
+  use_valid_token_scale: false
+  sampling_params:
+    do_sample: true
+    temperature: 1.0
+    top_k: 1000000
+    top_p: 1.0
+    repetition_penalty: 1.0
+    max_new_tokens: 1024
+    min_new_tokens: 0
+  reinpp_kl_beta: 0.0
+  importance_sampling_fix: false
+  entropy_op_type: torch
+rollout:
+  group_name: RolloutGroup
+  gpu_memory_utilization: 0.35
+  model:
+    model_path: ${oc.env:RLOO_MODEL_PATH}
+    model_type: qwen2.5
+    precision: bf16
+  enforce_eager: false
+  distributed_executor_backend: mp
+  disable_log_stats: false
+  detokenize: false
+  padding: null
+  eos: null
+  rollout_backend: sglang
+  sglang:
+    attention_backend: triton
+    decode_log_interval: 500000
+    use_torch_compile: false
+    torch_compile_max_bs: 128
+  vllm:
+    attention_backend: FLASH_ATTN
+    enable_chunked_prefill: true
+    enable_prefix_caching: true
+    enable_flash_infer_sampler: true
+  return_logprobs: ${not:${algorithm.recompute_logprobs}}
+  tensor_parallel_size: 1
+  pipeline_parallel_size: 1
+  validate_weight: false
+  validate_save_dir: null
+  print_outputs: false
+  max_running_requests: 16
+  cuda_graph_max_bs: 16
+data:
+  type: math
+  data_size: 256
+  max_prompt_length: 512
+  filter_prompt_by_length: true
+  rollout_batch_size: 8
+  val_rollout_batch_size: null
+  num_workers: 0
+  shuffle: true
+  validation_shuffle: true
+  seed: 1234
+  train_data_paths:
+  - ${oc.env:RLOO_TRAIN_DATA}
+  val_data_paths: null
+  prompt_key: prompt
+  answer_key: solutions
+  apply_chat_template: false
+actor:
+  group_name: ActorGroup
+  training_backend: fsdp
+  enable_offload: true
+  global_batch_size: 32
+  micro_batch_size: 1
+  calculate_flops: false
+  seed: 1234
+  model:
+    model_type: ${rollout.model.model_type}
+    model_path: ${oc.env:RLOO_MODEL_PATH}
+    precision: fp32
+    is_lora: false
+    seq_length: ${runner.seq_length}
+    encoder_seq_length: ${runner.seq_length}
+    variable_seq_lengths: false
+  optim:
+    optimizer: adam
+    bf16: true
+    fp16: false
+    lr: 1.0e-06
+    adam_beta1: 0.9
+    adam_beta2: 0.95
+    adam_eps: 1.0e-05
+    weight_decay: 0.0
+    use_distributed_optimizer: true
+    overlap_grad_reduce: false
+    overlap_param_gather: false
+    optimizer_enable_pin: false
+    overlap_param_gather_with_optimizer_step: false
+    clip_grad: 0.8
+    loss_scale: 65536
+  lr_sched:
+    lr_warmup_fraction: 0.01
+    lr_warmup_init: 0.0
+    lr_warmup_iters: 0
+    max_lr: 1.0e-06
+    min_lr: 1.0e-06
+    lr_decay_style: constant
+    lr_decay_iters: 10
+  tokenizer:
+    tokenizer_model: ${oc.env:RLOO_MODEL_PATH}
+    use_fast: true
+    trust_remote_code: false
+    padding_side: right
+  fsdp_config:
+    strategy: fsdp
+    save_full_model_weights: false
+    sharding_strategy: full_shard
+    cpu_offload: false
+    offload_pin_memory: false
+    reshard_after_forward: true
+    enable_gradient_accumulation: true
+    forward_prefetch: false
+    limit_all_gathers: false
+    backward_prefetch: null
+    use_orig_params: false
+    use_liger_kernel: false
+    mixed_precision:
+      param_dtype: bf16
+      reduce_dtype: fp32
+      buffer_dtype: fp32
+    amp_autocast:
+      enabled: false
+      precision: bf16
+    grad_scaler:
+      enabled: false
+    gradient_checkpointing: true
+  enable_dp_load_balance: false
+reward:
+  group_name: RewardGroup
+  use_reward_model: false
+  reward_type: math
+  reward_scale: 1.0
+  tokenizer:
+    tokenizer_model: ${actor.tokenizer.tokenizer_model}
+    use_fast: ${actor.tokenizer.use_fast}
+    trust_remote_code: ${actor.tokenizer.trust_remote_code}
+    padding_side: ${actor.tokenizer.padding_side}
+critic:
+  use_critic_model: false

@@ -1,0 +1,2 @@
+# Tested with rlinf==0.3.0
+playground[rl]==1.1.0

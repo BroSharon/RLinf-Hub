@@ -1,0 +1,4 @@
+# Tested with rlinf==0.3.0
+loco-mujoco==1.2.1
+rsl-rl-lib==5.4.2
+tensordict==0.15.6

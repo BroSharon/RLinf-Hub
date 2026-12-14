@@ -1,0 +1,41 @@
+defaults:
+  - retail_worker@tools.retail
+  - retail_sglang@rollout
+  - _self_
+
+hydra:
+  output_subdir: null
+  run:
+    dir: .
+
+cluster:
+  num_nodes: 1
+  component_placement: {}
+
+runner:
+  task_type: reasoning_eval
+  seq_length: 8192
+
+agentloop:
+  toolcall_parser: retail-json
+  tool_request_timeout_s: 300
+  print_outputs: false
+  is_dynamic_rollout_batch: true
+
+task:
+  language: en
+  task_id: "34"
+  seed: 42
+
+algorithm:
+  sampling_params:
+    do_sample: false
+    temperature: 1.0
+    top_k: -1
+    top_p: 1.0
+    repetition_penalty: 1.0
+    max_new_tokens: 256
+
+rollout:
+  gpu_memory_utilization: 0.75
+  enforce_eager: true

@@ -14,35 +14,46 @@
 
 """Compare FPO and Gaussian PPO on four CPU HalfCheetah worlds in one process."""
 
+from __future__ import annotations
+
 import argparse
 import json
 from collections import defaultdict
 from contextlib import closing
 from importlib.metadata import version
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import torch
-from omegaconf import OmegaConf
-
+from hydra import compose, initialize_config_dir
+from omegaconf import DictConfig, OmegaConf
 from rlinf.algorithms.registry import calculate_adv_and_returns, policy_loss
 from rlinf.models import get_model
-
 from rlinf_fpo import register
+from rlinf_fpo.loss import validate_logprob_type
+from torch import Tensor
 
+if TYPE_CHECKING:
+    from rlinf.envs.sim.mujoco_warp.mujoco_warp_env import MujocoWarpEnv
+    from rlinf.models.embodiment.base_policy import BasePolicy
+
+PROJECT = Path(__file__).resolve().parents[1]
+
+# Small, fixed CPU budget independent of the full training schedule.
 NUM_ENVS = 4
 ROLLOUT_STEPS = 32
 NUM_ROLLOUTS = 3
 EVAL_STEPS = 1000
 EVAL_RESET_IDS = np.arange(10000, 10000 + NUM_ENVS)
-MODEL_SEED = 1234
-ENV_SEED = 42
 UPDATE_EPOCHS = 2
 MINIBATCH_SIZE = 64
 
 
 @torch.no_grad()
-def _evaluate(model, env, algorithm, updates):
+def _evaluate(
+    model: BasePolicy, env: MujocoWarpEnv, algorithm: str, updates: int
+) -> dict[str, Any]:
     model.eval()
     obs, _ = env.reset(reset_state_ids=EVAL_RESET_IDS)
     returns = torch.zeros(NUM_ENVS, dtype=torch.float64)
@@ -70,9 +81,11 @@ def _evaluate(model, env, algorithm, updates):
 
 
 @torch.no_grad()
-def _collect_rollout(model, env, rollout):
+def _collect_rollout(
+    model: BasePolicy, env: MujocoWarpEnv, rollout: int, cfg: DictConfig
+) -> tuple[dict[str, Tensor], dict[str, Tensor]]:
     model.eval()
-    torch.manual_seed(MODEL_SEED + rollout)
+    torch.manual_seed(cfg.actor.seed + rollout)
     start = rollout * NUM_ENVS
     obs, _ = env.reset(reset_state_ids=np.arange(start, start + NUM_ENVS))
     forward_inputs = defaultdict(list)
@@ -90,7 +103,11 @@ def _collect_rollout(model, env, rollout):
         rewards.append(reward)
         dones.append(terminated | truncated)
         obs = observations[-1]
-    values.append(model.value_head(obs["states"]).float())
+    if model.supports_value_only_bootstrap():
+        values.append(model.predict_value_batch(obs))
+    else:
+        # The pinned Gaussian MLP exposes its critic only through the value head.
+        values.append(model.value_head(obs["states"]).float())
     trajectory_values = torch.stack(values)
     trajectory_dones = torch.stack(dones)
     if trajectory_dones.any():
@@ -99,14 +116,14 @@ def _collect_rollout(model, env, rollout):
         )
     targets = calculate_adv_and_returns(
         task_type="embodied",
-        adv_type="gae",
-        reward_type="chunk_level",
+        adv_type=cfg.algorithm.adv_type,
+        reward_type=cfg.algorithm.reward_type,
         rewards=torch.stack(rewards),
         dones=trajectory_dones,
         values=trajectory_values,
-        normalize_advantages=True,
-        gamma=0.99,
-        gae_lambda=0.95,
+        normalize_advantages=cfg.algorithm.normalize_advantages,
+        gamma=cfg.algorithm.gamma,
+        gae_lambda=cfg.algorithm.gae_lambda,
     )
     batch = {
         "old_logprobs": torch.cat(old_scores),
@@ -117,12 +134,20 @@ def _collect_rollout(model, env, rollout):
     return {key: torch.cat(tensors) for key, tensors in forward_inputs.items()}, batch
 
 
-def _update(model, optimizer, algorithm, rollout, forward_inputs, batch):
+def _update(
+    model: BasePolicy,
+    optimizer: torch.optim.Optimizer,
+    algorithm: str,
+    rollout: int,
+    forward_inputs: dict[str, Tensor],
+    batch: dict[str, Tensor],
+    cfg: DictConfig,
+) -> list[dict[str, float]]:
     model.train()
     updates = []
     for epoch in range(UPDATE_EPOCHS):
         generator = torch.Generator().manual_seed(
-            MODEL_SEED + rollout * UPDATE_EPOCHS + epoch
+            cfg.actor.seed + rollout * UPDATE_EPOCHS + epoch
         )
         order = torch.randperm(NUM_ENVS * ROLLOUT_STEPS, generator=generator)
         for indices in order.split(MINIBATCH_SIZE):
@@ -136,54 +161,70 @@ def _update(model, optimizer, algorithm, rollout, forward_inputs, batch):
             )
             loss, _ = policy_loss(
                 task_type="embodied",
-                loss_type="fpo" if algorithm == "fpo" else "actor_critic",
-                reward_type="chunk_level",
-                logprob_type=None if algorithm == "fpo" else "chunk_level",
-                single_action_dim=6,
+                loss_type=cfg.algorithm.loss_type
+                if algorithm == "fpo"
+                else "actor_critic",
+                reward_type=cfg.algorithm.reward_type,
+                logprob_type=cfg.algorithm.logprob_type
+                if algorithm == "fpo"
+                else "chunk_level",
+                single_action_dim=cfg.actor.model.action_dim,
                 logprobs=prediction["logprobs"],
                 values=prediction["values"],
                 **{key: value[indices] for key, value in batch.items()},
-                clip_ratio_low=0.2,
-                clip_ratio_high=0.2,
-                value_clip=1.0,
-                huber_delta=10.0,
+                clip_ratio_low=cfg.algorithm.clip_ratio_low,
+                clip_ratio_high=cfg.algorithm.clip_ratio_high,
+                value_clip=cfg.algorithm.value_clip,
+                huber_delta=cfg.algorithm.huber_delta,
             )
             optimizer.zero_grad(set_to_none=True)
             loss.backward()
             norm = torch.nn.utils.clip_grad_norm_(
-                model.parameters(), 0.5, error_if_nonfinite=True
+                model.parameters(), cfg.actor.optim.clip_grad, error_if_nonfinite=True
             )
             optimizer.step()
             updates.append({"loss": loss.item(), "gradient_norm": norm.item()})
     return updates
 
 
-def _run(algorithm):
-    from rlinf.envs.sim.mujoco_warp.mujoco_warp_env import MujocoWarpEnv
-
-    torch.manual_seed(MODEL_SEED)
-    cfg = OmegaConf.create(
+def _model_config(cfg: DictConfig, algorithm: str) -> DictConfig:
+    model = cfg.actor.model
+    if algorithm == "fpo":
+        return OmegaConf.create(
+            {**OmegaConf.to_container(model, resolve=True), "load_to_device": False}
+        )
+    return OmegaConf.create(
         {
-            "model_type": "fpo_flow" if algorithm == "fpo" else "mlp_policy",
-            "obs_dim": 17,
-            "action_dim": 6,
-            "num_action_chunks": 1,
-            "add_value_head": True,
+            "model_type": "mlp_policy",
+            "obs_dim": model.obs_dim,
+            "action_dim": model.action_dim,
+            "num_action_chunks": model.num_action_chunks,
+            "add_value_head": model.add_value_head,
             "add_q_head": False,
-            "precision": "fp32",
+            "precision": model.precision,
             "is_lora": False,
             "load_to_device": False,
-            "hidden_dim": 64,
-            "num_flow_steps": 8,
-            "num_cfm_samples": 8,
         }
     )
-    model = get_model(cfg)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=3e-4, weight_decay=0.01)
+
+
+def _run(algorithm: str, cfg: DictConfig) -> dict[str, Any]:
+    from rlinf.envs.sim.mujoco_warp.mujoco_warp_env import MujocoWarpEnv
+
+    torch.manual_seed(cfg.actor.seed)
+    model = get_model(_model_config(cfg, algorithm))
+    optim = cfg.actor.optim
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=optim.lr,
+        betas=(optim.adam_beta1, optim.adam_beta2),
+        eps=optim.adam_eps,
+        weight_decay=optim.weight_decay,
+    )
     env_cfg = {
-        "task_name": "half_cheetah",
+        "task_name": cfg.env.train.task_name,
         "device": "cpu",
-        "seed": ENV_SEED,
+        "seed": cfg.env.train.seed,
         "auto_reset": False,
         "max_episode_steps": EVAL_STEPS,
     }
@@ -191,8 +232,10 @@ def _run(algorithm):
         updates = []
         evaluations = [_evaluate(model, env, algorithm, 0)]
         for rollout in range(NUM_ROLLOUTS):
-            inputs, batch = _collect_rollout(model, env, rollout)
-            updates.extend(_update(model, optimizer, algorithm, rollout, inputs, batch))
+            inputs, batch = _collect_rollout(model, env, rollout, cfg)
+            updates.extend(
+                _update(model, optimizer, algorithm, rollout, inputs, batch, cfg)
+            )
             evaluations.append(_evaluate(model, env, algorithm, len(updates)))
     return {"evaluations": evaluations, "optimizer_updates": updates}
 
@@ -210,20 +253,23 @@ def main() -> None:
     torch.set_num_threads(1)
     torch.use_deterministic_algorithms(True)
     register()
+    with initialize_config_dir(version_base="1.1", config_dir=str(PROJECT / "configs")):
+        cfg = compose(config_name="mujoco_warp_fpo")
+    validate_logprob_type(cfg.algorithm.logprob_type)
     results = {
-        "task": "half_cheetah",
+        "task": cfg.env.train.task_name,
         "device": "cpu",
         "versions": {
             name: version(name)
             for name in ("torch", "numpy", "mujoco", "mujoco-warp", "warp-lang")
         },
-        "model_seed": MODEL_SEED,
-        "env_seed": ENV_SEED,
+        "model_seed": cfg.actor.seed,
+        "env_seed": cfg.env.train.seed,
         "evaluation_reset_ids": EVAL_RESET_IDS.tolist(),
         "episode_steps": EVAL_STEPS,
         "training_env_steps_per_policy": NUM_ENVS * ROLLOUT_STEPS * NUM_ROLLOUTS,
-        "fpo": _run("fpo"),
-        "ppo": _run("ppo"),
+        "fpo": _run("fpo", cfg),
+        "ppo": _run("ppo", cfg),
     }
     payload = json.dumps(results, indent=2, allow_nan=False)
     args.output.parent.mkdir(parents=True, exist_ok=True)

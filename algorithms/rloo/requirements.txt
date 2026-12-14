@@ -1,0 +1,4 @@
+# RLinf main at c554a1a7e8616b5070a3133a5823ea1713d607d9.
+# These gRPC modules must load with the core installer's protobuf 6 runtime.
+grpcio-health-checking==1.81.2
+grpcio-reflection==1.81.2

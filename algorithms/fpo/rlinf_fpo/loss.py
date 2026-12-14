@@ -16,8 +16,18 @@ import math
 
 import torch
 from rlinf.algorithms.losses import compute_ppo_critic_loss
-from rlinf.algorithms.registry import register_policy_loss
 from rlinf.utils.utils import masked_mean, masked_mean_ratio
+
+_PROBE_LOG_RATIO_CLIP = 3.0
+
+
+def validate_logprob_type(logprob_type: str | None) -> None:
+    """Keep the Monte Carlo probe axis intact through RLinf loss preprocessing."""
+    if logprob_type is not None:
+        raise ValueError(
+            "FPO requires algorithm.logprob_type=null to preserve the probe axis, "
+            f"got {logprob_type!r}."
+        )
 
 
 def _per_action(tensor: torch.Tensor, batch_size: int, name: str) -> torch.Tensor:
@@ -26,7 +36,6 @@ def _per_action(tensor: torch.Tensor, batch_size: int, name: str) -> torch.Tenso
     return tensor.reshape(batch_size, 1)
 
 
-@register_policy_loss("fpo")
 def compute_fpo_loss(
     logprobs: torch.Tensor,
     old_logprobs: torch.Tensor,
@@ -36,11 +45,13 @@ def compute_fpo_loss(
     returns: torch.Tensor,
     clip_ratio_low: float,
     clip_ratio_high: float,
-    value_clip: float,
-    huber_delta: float,
+    value_clip: float | None = None,
+    huber_delta: float | None = None,
     loss_mask: torch.Tensor | None = None,
     loss_mask_ratio: torch.Tensor | None = None,
     critic_warmup: bool = False,
+    task_type: str = "embodied",
+    logprob_type: str | None = None,
     **kwargs,
 ) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
     """Compute the clipped FPO surrogate and RLinf's GAE value loss.
@@ -50,26 +61,39 @@ def compute_fpo_loss(
     noise and flow time under both policies. The authors' gridworld estimator
     clips each paired score difference before averaging over probes.
     """
+    if task_type != "embodied":
+        raise NotImplementedError(
+            f"FPO supports task_type='embodied' only, got {task_type!r}."
+        )
+    validate_logprob_type(logprob_type)
+    if value_clip is None or not (math.isfinite(value_clip) and value_clip >= 0):
+        raise ValueError(f"FPO requires finite value_clip >= 0, got {value_clip!r}.")
+    if huber_delta is None or not (math.isfinite(huber_delta) and huber_delta > 0):
+        raise ValueError(f"FPO requires finite huber_delta > 0, got {huber_delta!r}.")
     if (
         logprobs.ndim != 2
         or logprobs.shape != old_logprobs.shape
         or not logprobs.numel()
     ):
         raise ValueError(
-            "FPO requires matching, nonempty [batch, probes] score tensors"
+            "FPO requires matching, nonempty [batch, probes] score tensors, "
+            f"got {tuple(logprobs.shape)} and {tuple(old_logprobs.shape)}."
         )
     if not 0 <= clip_ratio_low <= 1 or not (
         math.isfinite(clip_ratio_high) and clip_ratio_high >= 0
     ):
         raise ValueError(
-            "FPO requires clip_ratio_low in [0, 1] and finite clip_ratio_high >= 0"
+            "FPO requires clip_ratio_low in [0, 1] and finite clip_ratio_high >= 0, "
+            f"got {clip_ratio_low!r} and {clip_ratio_high!r}."
         )
     if kwargs.get("rollout_logprobs") is not None:
         raise ValueError(
-            "FPO flow scores do not support likelihood-based importance sampling correction"
+            "FPO does not support rollout_logprobs for importance sampling correction."
         )
-    if values is None or prev_values is None or returns is None:
-        raise ValueError("FPO requires GAE returns and current and rollout values")
+    if advantages is None or values is None or prev_values is None or returns is None:
+        raise ValueError(
+            "FPO requires GAE advantages, returns, values and prev_values."
+        )
 
     batch_size = logprobs.shape[0]
     advantages = _per_action(advantages.detach(), batch_size, "advantages")
@@ -81,8 +105,11 @@ def compute_fpo_loss(
     score_dtype = torch.float64 if logprobs.dtype == torch.float64 else torch.float32
     current = logprobs.to(score_dtype).masked_fill(~mask, 0)
     previous = old_logprobs.detach().to(score_dtype).masked_fill(~mask, 0)
-    advantages = advantages.masked_fill(~mask, 0)
-    log_ratio = (current - previous).clamp(-3.0, 3.0).mean(dim=-1, keepdim=True)
+    advantages = advantages.to(score_dtype).masked_fill(~mask, 0)
+    probe_deltas = (current - previous).clamp(
+        -_PROBE_LOG_RATIO_CLIP, _PROBE_LOG_RATIO_CLIP
+    )
+    log_ratio = probe_deltas.mean(dim=-1, keepdim=True)
     ratio = log_ratio.exp()
     clipped_ratio = ratio.clamp(1.0 - clip_ratio_low, 1.0 + clip_ratio_high)
     surrogate = torch.minimum(ratio * advantages, clipped_ratio * advantages)
