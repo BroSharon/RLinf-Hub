@@ -15,11 +15,9 @@
 from collections.abc import Callable
 
 import torch
-from rlinf.algorithms.registry import register_policy_loss
 from rlinf.utils.utils import masked_mean
 
 
-@register_policy_loss("cispo")
 def compute_cispo_loss(
     logprobs: torch.Tensor,
     old_logprobs: torch.Tensor,
@@ -28,6 +26,8 @@ def compute_cispo_loss(
     clip_ratio_high: float,
     loss_mask: torch.Tensor,
     loss_agg_func: Callable[[torch.Tensor, torch.Tensor], torch.Tensor] = masked_mean,
+    clip_log_ratio_min: float | None = None,
+    clip_log_ratio_max: float | None = None,
     **kwargs: object,
 ) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
     """Weight response-token log probabilities by detached, clipped importance ratios.
@@ -40,6 +40,8 @@ def compute_cispo_loss(
         clip_ratio_high: Distance from one to the upper weight bound.
         loss_mask: Boolean mask selecting generated tokens.
         loss_agg_func: RLinf reduction over the selected tokens.
+        clip_log_ratio_min: Optional lower bound before exponentiating the log ratio.
+        clip_log_ratio_max: Optional upper bound before exponentiating the log ratio.
         **kwargs: Additional dispatcher and actor options.
 
     Returns:
@@ -48,6 +50,10 @@ def compute_cispo_loss(
     valid_logprobs = torch.where(loss_mask, logprobs, 0.0)
     with torch.no_grad():
         log_ratio = torch.where(loss_mask, logprobs - old_logprobs, 0.0)
+        if clip_log_ratio_min is not None:
+            log_ratio = log_ratio.clamp(min=clip_log_ratio_min)
+        if clip_log_ratio_max is not None:
+            log_ratio = log_ratio.clamp(max=clip_log_ratio_max)
         ratio = log_ratio.exp()
         clipped_ratio = ratio.clamp(1.0 - clip_ratio_low, 1.0 + clip_ratio_high)
         weights = clipped_ratio * torch.where(loss_mask, advantages, 0.0)

@@ -77,6 +77,8 @@ Each entry is self-contained inside `<category>/<project_name>/`:
 
 | Work | Paper / Upstream | Contributor | RLinf Version | Summary |
 |---|---|---|---|---|
+| [Dr. GRPO](algorithms/dr_grpo/) | [understand-r1-zero](https://github.com/sail-sg/understand-r1-zero) | [@QuincyQAQ](https://github.com/QuincyQAQ) | `main (c554a1a)` | Single-turn math colocated FSDP training via `RLINF_EXT_MODULE` (10-step smoke recipe) |
+| [RLOO](algorithms/rloo/) | [Ahmadian et al., ACL 2024](https://aclanthology.org/2024.acl-long.662/) | [@QuincyQAQ](https://github.com/QuincyQAQ) | `main (c554a1a)` | Single-turn math RLOO sequence objective and on-policy FSDP recipe |
 | [CISPO](algorithms/cispo/) | [MiniMax-M1](https://arxiv.org/abs/2506.13585) | [@BroSharon](https://github.com/BroSharon) | `ee2cab65` | Clipped importance weights for token-level policy gradients in math reasoning |
 
 ### Models ([`models/`](models/))
@@ -89,7 +91,10 @@ Each entry is self-contained inside `<category>/<project_name>/`:
 
 | Work | Paper / Upstream | Contributor | RLinf Version | Summary |
 |---|---|---|---|---|
-| *Open for contributions* | See [Issue #1943](https://github.com/RLinf/RLinf/issues/1943) | — | — | GPU-parallel simulators, manipulation/humanoid benchmarks, embodied & agentic RL envs |
+| [SO101PickCube](envs/mujoco_playground/) | [MuJoCo Playground](https://github.com/google-deepmind/mujoco_playground) | [@Andzy324](https://github.com/Andzy324) | `0.3.0` | State-based PPO with one RLinf worker on CPU or MuJoCo Warp |
+| [τ²-bench Retail](envs/tau2_bench/) | [τ²-bench](https://github.com/sierra-research/tau2-bench) | [@jeremylyn0001-sudo](https://github.com/jeremylyn0001-sudo) | `28dea4b` | White-Box stateful `ToolWorker`, `AgentLoop` rollout, and synchronous GRPO training for English and Chinese text Retail tasks |
+| [Newton Physics Backend](envs/newton/) | [Newton](https://github.com/newton-physics/newton) | [@AsakaTigar](https://github.com/AsakaTigar) | `v0.4.0` (`28dea4ba`) | Batched sphere simulation with RLinf evaluation and a PPO smoke test |
+| [LocoMuJoCo UnitreeH1](envs/loco_mujoco/) | [LocoMuJoCo](https://github.com/robfiras/loco-mujoco) | [@Andzy324](https://github.com/Andzy324) | `0.3.0` | Single-worker PPO for UnitreeH1 walking imitation on CPU or MuJoCo Warp |
 
 ### Real-World Robots ([`robots/`](robots/))
 

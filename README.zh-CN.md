@@ -77,7 +77,9 @@ RLinf-Hub/
 
 | 作品 | 论文 / 上游仓库 | 贡献者 | RLinf 版本 | 简介 |
 |---|---|---|---|---|
-| [CISPO](algorithms/cispo/README.zh-CN.md) | [MiniMax-M1](https://arxiv.org/abs/2506.13585) | [@BroSharon](https://github.com/BroSharon) | `ee2cab65` | 裁剪重要性权重，按词元计算数学推理策略梯度 |
+| [Dr. GRPO](algorithms/dr_grpo/README.zh-CN.md) | [understand-r1-zero](https://github.com/sail-sg/understand-r1-zero) | [@QuincyQAQ](https://github.com/QuincyQAQ) | `main (c554a1a)` | 通过 `RLINF_EXT_MODULE` 接入的单轮数学同卡 FSDP 训练扩展（10 步短测配置） |
+| [RLOO](algorithms/rloo/README.zh-CN.md) | [Ahmadian 等，ACL 2024](https://aclanthology.org/2024.acl-long.662/) | [@QuincyQAQ](https://github.com/QuincyQAQ) | `main (c554a1a)` | 单轮数学推理的留一法序列目标与 on-policy FSDP 配置 |
+| [CISPO](algorithms/cispo/README.zh-CN.md) | [MiniMax-M1](https://arxiv.org/abs/2506.13585) | [@BroSharon](https://github.com/BroSharon) | `ee2cab65` | 裁剪重要性权重，计算数学推理的 token 级策略梯度 |
 
 ### 模型（[`models/`](models/)）
 
@@ -89,7 +91,10 @@ RLinf-Hub/
 
 | 作品 | 论文 / 上游仓库 | 贡献者 | RLinf 版本 | 简介 |
 |---|---|---|---|---|
-| *欢迎贡献* | 见 [Issue #1943](https://github.com/RLinf/RLinf/issues/1943) | — | — | GPU 并行仿真器、操作与人形基准、具身与智能体 RL 环境 |
+| [SO101PickCube](envs/mujoco_playground/README.zh-CN.md) | [MuJoCo Playground](https://github.com/google-deepmind/mujoco_playground) | [@Andzy324](https://github.com/Andzy324) | `0.3.0` | 用单个 RLinf worker 在 CPU 或 MuJoCo Warp 上运行状态观测 PPO |
+| [τ²-bench Retail](envs/tau2_bench/README.zh-CN.md) | [τ²-bench](https://github.com/sierra-research/tau2-bench) | [@jeremylyn0001-sudo](https://github.com/jeremylyn0001-sudo) | `28dea4b` | 面向中英文文字 Retail 任务的 White-Box 有状态 `ToolWorker`、`AgentLoop` rollout 与同步 GRPO 训练 |
+| [Newton 物理后端](envs/newton/README.zh-CN.md) | [Newton](https://github.com/newton-physics/newton) | [@AsakaTigar](https://github.com/AsakaTigar) | `v0.4.0` (`28dea4ba`) | 用 Newton 批量仿真球体，支持 RLinf 评估和 PPO 短测 |
+| [LocoMuJoCo UnitreeH1](envs/loco_mujoco/README.zh-CN.md) | [LocoMuJoCo](https://github.com/robfiras/loco-mujoco) | [@Andzy324](https://github.com/Andzy324) | `0.3.0` | 在 CPU 或 MuJoCo Warp 上用单个 worker 运行 PPO，训练 UnitreeH1 的行走模仿策略 |
 
 ### 真机机器人（[`robots/`](robots/)）
 

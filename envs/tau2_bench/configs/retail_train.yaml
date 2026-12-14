@@ -1,0 +1,151 @@
+defaults:
+  - retail_worker@tools.retail
+  - retail_sglang@rollout
+  - _self_
+
+hydra:
+  job:
+    chdir: false
+  output_subdir: null
+  run:
+    dir: ${runner.logger.log_path}
+
+cluster:
+  num_nodes: 1
+  component_placement:
+    actor,rollout,reward: "0"
+
+runner:
+  task_type: reasoning
+  max_epochs: 2
+  max_steps: 2
+  val_check_interval: -1
+  save_interval: -1
+  seq_length: 8192
+  enable_dynamic_batch_size: true
+  max_tokens_per_mbs: ${runner.seq_length}
+  resume_dir: null
+  logger:
+    log_path: ./logs/${runner.logger.experiment_name}
+    project_name: rlinf-retail
+    experiment_name: retail-grpo-${now:%Y%m%d-%H%M%S}
+    logger_backends: [tensorboard]
+
+algorithm:
+  group_size: 4
+  n_minibatches: 1
+  training_batch_size_per_gpu: 1
+  rollout_batch_size_per_gpu: null
+  logprob_forward_micro_batch_size: 1
+  recompute_logprobs: true
+  shuffle_rollout: false
+  adv_type: grpo_dynamic
+  advantage_mode: trajectory
+  loss_type: actor
+  loss_agg_func: token-mean
+  loss_scales: [group_level, agent_level, turn_level]
+  kl_beta: 0.0
+  kl_penalty_type: low_var_kl
+  ratio_clip_eps: 0.2
+  clip_ratio_c: null
+  entropy_bonus: 0.0
+  calculate_entropy: false
+  entropy_op_type: torch
+  normalize_advantages: false
+  sampling_params:
+    do_sample: true
+    temperature: 1.0
+    top_k: -1
+    top_p: 1.0
+    repetition_penalty: 1.0
+    max_new_tokens: 128
+
+# These two tasks exercise wiring, not a train/eval split.
+data:
+  train_tasks:
+    en: ['34']
+    zh: ['66_zh_identity']
+  rollout_batch_size: 2
+  val_rollout_batch_size: null
+  max_prompt_length: 8064
+  num_workers: 0
+  shuffle: true
+  seed: 42
+
+agentloop:
+  toolcall_parser: retail-json
+  tool_request_timeout_s: 300
+  group_name: RetailAgent
+  print_outputs: false
+  is_dynamic_rollout_batch: true
+
+tools:
+  retail:
+    max_inflight: 8
+
+rollout:
+  group_name: RetailRollout
+  model:
+    model_type: llama
+  gpu_memory_utilization: 0.50
+  enforce_eager: false
+  validate_weight: false
+  validate_weight_first_sync: false
+
+reward:
+  use_reward_model: false
+
+actor:
+  group_name: RetailActor
+  training_backend: fsdp
+  enable_offload: true
+  enable_dp_load_balance: true
+  calculate_flops: false
+  seed: ${data.seed}
+  pack_traj: false
+  sync_precision: ${rollout.model.precision}
+  model:
+    model_type: ${rollout.model.model_type}
+    # Reuse the rollout checkpoint; runtime weight synchronization is separate.
+    model_path: ${rollout.model.model_path}
+    precision: fp32
+    seq_length: ${runner.seq_length}
+    encoder_seq_length: ${runner.seq_length}
+    is_lora: false
+  optim:
+    optimizer: adam
+    lr: 1.0e-6
+    lr_scheduler: constant
+    total_training_steps: ${runner.max_steps}
+    adam_beta1: 0.9
+    adam_beta2: 0.95
+    adam_eps: 1.0e-5
+    min_lr: 0.0
+    weight_decay: 0.0
+    clip_grad: 0.8
+  tokenizer:
+    tokenizer_model: ${rollout.model.model_path}
+    use_fast: true
+    trust_remote_code: false
+    padding_side: right
+  fsdp_config:
+    strategy: fsdp2
+    sharding_strategy: full_shard
+    gradient_checkpointing: true
+    cpu_offload: false
+    offload_pin_memory: true
+    reshard_after_forward: true
+    enable_gradient_accumulation: true
+    use_liger_kernel: false
+    mixed_precision:
+      param_dtype: bf16
+      reduce_dtype: fp32
+      buffer_dtype: fp32
+    amp_autocast:
+      enabled: false
+      precision: bf16
+    grad_scaler:
+      enabled: false
+
+critic:
+  use_critic_model: false

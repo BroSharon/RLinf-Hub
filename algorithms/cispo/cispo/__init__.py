@@ -12,7 +12,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""RLinf extension entry point for CISPO."""
+
+__all__ = ["register"]
+
 
 def register() -> None:
-    """Register CISPO in the current RLinf process."""
-    from . import loss  # noqa: F401
+    """Register the CISPO objective in the current RLinf process."""
+    from rlinf.algorithms.registry import register_policy_loss
+
+    from .loss import compute_cispo_loss
+
+    register_policy_loss("cispo")(compute_cispo_loss)

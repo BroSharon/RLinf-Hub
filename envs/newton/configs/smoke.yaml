@@ -1,0 +1,6 @@
+env:
+  device: cpu
+  num_envs: 4
+  max_episode_steps: 96
+  auto_reset: true
+chunk_steps: 8

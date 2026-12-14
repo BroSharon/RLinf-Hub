@@ -12,16 +12,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import math
 import os
 from pathlib import Path
 
 import pytest
+import rlinf
 import torch
 from hydra import compose, initialize_config_dir
 from omegaconf import OmegaConf
-
-import rlinf
-from rlinf.algorithms.registry import calculate_adv_and_returns, policy_loss
+from rlinf.algorithms.registry import (
+    LOSS_REGISTRY,
+    calculate_adv_and_returns,
+    policy_loss,
+)
 from rlinf.config import validate_fsdp_cfg, validate_reasoning_cfg
 from rlinf.scheduler.cluster.utils import load_user_extension_module
 from rlinf.utils.utils import get_loss_agg_func
@@ -36,6 +40,17 @@ def load_cispo(monkeypatch):
     load_user_extension_module()
 
 
+def test_register_restores_loss_after_registry_reset(monkeypatch):
+    from cispo import register
+
+    monkeypatch.delitem(LOSS_REGISTRY, "cispo")
+    register()
+    register()
+    logprobs = torch.tensor([[-2.0]])
+    loss, _ = reasoning_loss(logprobs, logprobs, torch.ones(1, 1), logprobs < 0)
+    assert loss.item() == pytest.approx(2.0)
+
+
 def test_math_recipe_composes_with_rlinf(monkeypatch):
     if "RLINF_PATH" not in os.environ:
         monkeypatch.setenv("RLINF_PATH", str(Path(rlinf.__file__).resolve().parents[1]))
@@ -45,6 +60,7 @@ def test_math_recipe_composes_with_rlinf(monkeypatch):
         cfg = compose(
             config_name="cispo-math-fsdp",
             overrides=[
+                r"cluster.component_placement={actor\,rollout\,reward:3}",
                 "actor.model.model_path=model",
                 "data.train_data_paths=[train.jsonl]",
             ],
@@ -52,6 +68,7 @@ def test_math_recipe_composes_with_rlinf(monkeypatch):
     OmegaConf.resolve(cfg)
     validate_reasoning_cfg(cfg)
     validate_fsdp_cfg(cfg.actor)
+    assert cfg.cluster.component_placement == {"actor,rollout,reward": 3}
     assert cfg.runner.task_type == "reasoning"
     assert cfg.runner.max_steps == cfg.runner.save_interval == 8
     assert cfg.actor.training_backend == "fsdp"
@@ -74,7 +91,9 @@ def test_math_recipe_composes_with_rlinf(monkeypatch):
     assert cfg.algorithm.sampling_params.max_new_tokens == 3584
 
 
-def reasoning_loss(logprobs, old_logprobs, advantages, loss_mask, agg="token-mean"):
+def reasoning_loss(
+    logprobs, old_logprobs, advantages, loss_mask, agg="token-mean", **kwargs
+):
     return policy_loss(
         task_type="reasoning",
         loss_type="cispo",
@@ -85,6 +104,7 @@ def reasoning_loss(logprobs, old_logprobs, advantages, loss_mask, agg="token-mea
         loss_agg_func=get_loss_agg_func(agg),
         clip_ratio_low=0.25,
         clip_ratio_high=0.5,
+        **kwargs,
     )
 
 
@@ -111,6 +131,38 @@ def test_clipped_weights_and_gradients(aggregation, row_weights):
     torch.testing.assert_close(loss, (expected_grad[mask] * logprobs[mask]).sum())
     assert float(metrics["actor/clip_fraction"]) == pytest.approx(2 / 3)
     loss.backward()
+    torch.testing.assert_close(logprobs.grad, expected_grad)
+    assert old_logprobs.grad is None
+
+
+@pytest.mark.parametrize(
+    ("bounds", "log_ratios", "expected_ratios"),
+    [
+        ({}, [-2.0, 2.0], [math.exp(-2), math.exp(2)]),
+        ({"clip_log_ratio_min": 0.0}, [-100.0, 2.0], [1.0, math.exp(2)]),
+        ({"clip_log_ratio_max": 0.0}, [-2.0, 100.0], [math.exp(-2), 1.0]),
+        (
+            {"clip_log_ratio_min": math.log(0.9), "clip_log_ratio_max": math.log(1.2)},
+            [-100.0, 100.0],
+            [0.9, 1.2],
+        ),
+    ],
+)
+def test_log_ratio_bounds_before_exp(bounds, log_ratios, expected_ratios):
+    logprobs = torch.tensor([[-101.0, -1.0, -torch.inf]], requires_grad=True)
+    offsets = torch.tensor([[*log_ratios, 0.0]])
+    old_logprobs = (logprobs.detach() - offsets).requires_grad_()
+    mask = torch.tensor([[True, True, False]])
+    advantages = torch.tensor([[2.0, -2.0, 1.0]])
+
+    loss, metrics = reasoning_loss(logprobs, old_logprobs, advantages, mask, **bounds)
+    ratios = torch.tensor(expected_ratios)
+    weights = ratios.clamp(0.75, 1.5)
+    assert float(metrics["actor/ratio"]) == pytest.approx(ratios.mean().item())
+    assert float(metrics["actor/clipped_ratio"]) == pytest.approx(weights.mean().item())
+    assert torch.isfinite(loss)
+    loss.backward()
+    expected_grad = torch.tensor([[-weights[0], weights[1], 0.0]])
     torch.testing.assert_close(logprobs.grad, expected_grad)
     assert old_logprobs.grad is None
 
