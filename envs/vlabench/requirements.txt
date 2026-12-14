@@ -1,0 +1,12 @@
+# Install in an existing RLinf environment (tested at 28dea4ba95a40111eb9e2c227d86fb63d329d083).
+numpy>=1.25,<2
+dm-control==1.0.22
+mujoco==3.2.2
+open3d==0.19.0
+opencv-python-headless<4.12
+rtree
+plotly
+openai
+colorlog
+colorama
+gdown

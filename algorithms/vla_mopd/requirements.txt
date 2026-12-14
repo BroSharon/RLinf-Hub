@@ -1,0 +1,9 @@
+# Tested with RLinf main (commit e33a868eb, vendored OpenPI PyTorch backend) plus
+# companion RLinf core PR https://github.com/RLinf/RLinf/pull/2079 adding
+# model-defined `lora_target_scope: llm` and `merge_lora_for_eval` for OpenPI
+# (tracking issue: https://github.com/RLinf/RLinf/issues/1943).
+#
+# Install RLinf embodied + LIBERO environment first, then install this file.
+# `peft` is required when `actor.model.is_lora=True` (`lora_target_scope: llm`) or
+# `rollout.model.merge_lora_for_eval=True`.
+peft>=0.14.0,<0.18.0
