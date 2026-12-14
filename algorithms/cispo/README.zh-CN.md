@@ -61,10 +61,11 @@ hf download --repo-type dataset inclusionAI/AReaL-boba-Data AReaL-boba-106k.json
 head -n 128 "$CISPO_RUN_DIR/data/AReaL-boba-106k.jsonl" > "$CISPO_RUN_DIR/data/boba-first128.jsonl"
 ```
 
-本示例的批次大小只适用于单卡，即使独占多卡节点也要指定一张 GPU。启动 Ray 前，将 `CUDA_VISIBLE_DEVICES` 设为分配给你的单张 GPU 的数字编号。下例使用 0 号卡。如果调度器已设置单个数字编号，保留原值即可。
+本示例的批次大小只适用于单卡，即使独占多卡节点也要指定一张 GPU。启动 Ray 前，用下方命令选取调度器分配的第一张卡。若未设置 `CUDA_VISIBLE_DEVICES`，则使用 0 号卡。如果调度器提供的是 UUID，请先将 `CUDA_VISIBLE_DEVICES` 设为分配给你的其中一张卡的数字编号。
 
 ```bash
-export CUDA_VISIBLE_DEVICES=0
+gpu_ids="${CUDA_VISIBLE_DEVICES-0}"
+export CUDA_VISIBLE_DEVICES="${gpu_ids%%,*}"
 ```
 
 在同一终端启动训练。下方命令将 actor、rollout 和 reward 都分配到选定的 GPU。每个 rollout 批次抽取两道题，每道题的提示最多 512 个 token。每题生成四个回答，每个回答最多生成 3584 个 token。每批做四次参数更新，每次在两个回答的有效 token 上计算平均损失。

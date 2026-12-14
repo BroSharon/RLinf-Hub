@@ -61,10 +61,11 @@ hf download --repo-type dataset inclusionAI/AReaL-boba-Data AReaL-boba-106k.json
 head -n 128 "$CISPO_RUN_DIR/data/AReaL-boba-106k.jsonl" > "$CISPO_RUN_DIR/data/boba-first128.jsonl"
 ```
 
-The batch sizes require one GPU, even on a dedicated multi-GPU host. Before starting Ray, set `CUDA_VISIBLE_DEVICES` to the numeric index of one allocated GPU. The example uses GPU 0. Keep the scheduler's value if it already specifies one numeric index.
+The batch sizes require one GPU, even on a dedicated multi-GPU host. Before starting Ray, select the first GPU in the scheduler's list. The command uses GPU 0 if `CUDA_VISIBLE_DEVICES` is unset. If your scheduler supplies UUIDs, first set `CUDA_VISIBLE_DEVICES` to the numeric index of one allocated GPU.
 
 ```bash
-export CUDA_VISIBLE_DEVICES=0
+gpu_ids="${CUDA_VISIBLE_DEVICES-0}"
+export CUDA_VISIBLE_DEVICES="${gpu_ids%%,*}"
 ```
 
 Launch training in the same shell. The placement override assigns the actor, rollout and reward workers to that GPU. Each batch contains two prompts of up to 512 tokens and four replies of up to 3,584 tokens per prompt. The actor takes four optimizer steps per batch, averaging over the generated tokens in two replies per step.
