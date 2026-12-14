@@ -1,0 +1,8 @@
+track: track_3_common_sense
+episode: 0
+seed: 0
+camera: 0
+size: 96
+max_steps: 400
+chunk_size: 16
+actions: null
