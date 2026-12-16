@@ -1,0 +1,5 @@
+dataset: ???
+
+hydra:
+  job:
+    chdir: false

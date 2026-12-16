@@ -95,6 +95,7 @@ Each entry is self-contained inside `<category>/<project_name>/`:
 | [τ²-bench Retail](envs/tau2_bench/) | [τ²-bench](https://github.com/sierra-research/tau2-bench) | [@jeremylyn0001-sudo](https://github.com/jeremylyn0001-sudo) | `28dea4b` | White-Box stateful `ToolWorker`, `AgentLoop` rollout, and synchronous GRPO training for English and Chinese text Retail tasks |
 | [Newton Physics Backend](envs/newton/) | [Newton](https://github.com/newton-physics/newton) | [@AsakaTigar](https://github.com/AsakaTigar) | `v0.4.0` (`28dea4ba`) | Batched sphere simulation with RLinf evaluation and a PPO smoke test |
 | [LocoMuJoCo UnitreeH1](envs/loco_mujoco/) | [LocoMuJoCo](https://github.com/robfiras/loco-mujoco) | [@Andzy324](https://github.com/Andzy324) | `0.3.0` | Single-worker PPO for UnitreeH1 walking imitation on CPU or MuJoCo Warp |
+| [HumanoidMimicGen G1 Push Button](envs/humanoid_mimicgen/) | [HumanoidMimicGen](https://github.com/NVlabs/humanoidmimicgen) | [@Andzy324](https://github.com/Andzy324) | `0.3.0` | Recorded G1 action replay in the native simulator and an RLinf worker |
 | [VLABench](envs/vlabench/) | [OpenMOSS/VLABench](https://github.com/OpenMOSS/VLABench) | [@cyanseek](https://github.com/cyanseek) | `28dea4b` | Language-conditioned flower insertion replay |
 
 ### Real-World Robots ([`robots/`](robots/))

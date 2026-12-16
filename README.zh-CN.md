@@ -95,6 +95,7 @@ RLinf-Hub/
 | [τ²-bench Retail](envs/tau2_bench/README.zh-CN.md) | [τ²-bench](https://github.com/sierra-research/tau2-bench) | [@jeremylyn0001-sudo](https://github.com/jeremylyn0001-sudo) | `28dea4b` | 面向中英文文字 Retail 任务的 White-Box 有状态 `ToolWorker`、`AgentLoop` rollout 与同步 GRPO 训练 |
 | [Newton 物理后端](envs/newton/README.zh-CN.md) | [Newton](https://github.com/newton-physics/newton) | [@AsakaTigar](https://github.com/AsakaTigar) | `v0.4.0` (`28dea4ba`) | 用 Newton 批量仿真球体，支持 RLinf 评估和 PPO 短测 |
 | [LocoMuJoCo UnitreeH1](envs/loco_mujoco/README.zh-CN.md) | [LocoMuJoCo](https://github.com/robfiras/loco-mujoco) | [@Andzy324](https://github.com/Andzy324) | `0.3.0` | 在 CPU 或 MuJoCo Warp 上用单个 worker 运行 PPO，训练 UnitreeH1 的行走模仿策略 |
+| [HumanoidMimicGen G1 按钮任务](envs/humanoid_mimicgen/README.zh-CN.md) | [HumanoidMimicGen](https://github.com/NVlabs/humanoidmimicgen) | [@Andzy324](https://github.com/Andzy324) | `0.3.0` | 对照原生环境与 RLinf worker 的 G1 动作回放 |
 | [VLABench](envs/vlabench/README.zh-CN.md) | [OpenMOSS/VLABench](https://github.com/OpenMOSS/VLABench) | [@cyanseek](https://github.com/cyanseek) | `28dea4b` | 语言指令插花场景回放 |
 
 ### 真机机器人（[`robots/`](robots/)）
