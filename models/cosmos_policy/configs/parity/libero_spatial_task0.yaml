@@ -1,0 +1,30 @@
+# @package _global_
+
+runner:
+  logger:
+    log_path: ${oc.env:COSMOS_PARITY_OUTPUT,outputs/libero-spatial-single}
+
+env:
+  eval:
+    task_suite_name: libero_spatial
+    task_id_filter: [0]
+    specific_reset_id: 0
+    use_fixed_reset_state_ids: true
+    use_ordered_reset_state_ids: true
+    reset_gripper_open: true
+    num_steps_wait: 10
+    total_num_envs: 1
+    rollout_epoch: 1
+    auto_reset: false
+    ignore_terminations: false
+    early_stop_on_done: true
+    max_episode_steps: 220
+    max_steps_per_rollout_epoch: 224
+    video_cfg:
+      save_video: false
+
+rollout:
+  model:
+    model_path: ${oc.env:COSMOS_LIBERO_CKPT}
+    dataset_stats_path: ${.model_path}/libero_dataset_statistics.json
+    t5_text_embeddings_path: ${.model_path}/libero_t5_embeddings.pkl

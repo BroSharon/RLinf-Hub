@@ -1,0 +1,60 @@
+defaults:
+  - env/libero_10@env.eval
+  - cosmos_policy@rollout.model
+  - override hydra/job_logging: stdout
+
+hydra:
+  callbacks:
+    register_cosmos_policy:
+      _target_: cosmos_policy.RegisterCosmosPolicy
+  run:
+    dir: .
+  output_subdir: null
+  searchpath:
+    - file://${oc.env:EMBODIED_PATH}/config/
+
+cluster:
+  num_nodes: 1
+  component_placement:
+    env,rollout: all
+
+runner:
+  task_type: embodied_eval
+  logger:
+    log_path: ../results
+    project_name: rlinf
+    experiment_name: libero_10_cosmos_policy_eval
+    logger_backends: [tensorboard]
+  max_epochs: 1
+  max_steps: -1
+  only_eval: true
+  val_check_interval: -1
+  save_interval: -1
+  resume_dir: null
+  ckpt_path: null
+
+env:
+  group_name: EnvGroup
+  eval:
+    rollout_epoch: 10
+    total_num_envs: 48
+    auto_reset: true
+    ignore_terminations: true
+    early_stop_on_done: false
+    max_episode_steps: 520
+    max_steps_per_rollout_epoch: 528
+    group_size: 1
+    is_eval: true
+    video_cfg:
+      save_video: true
+      video_base_dir: ${runner.logger.log_path}/video/eval
+
+rollout:
+  group_name: RolloutGroup
+  rollout_backend: huggingface
+  recompute_logprobs: false
+  unnorm_key: libero_10
+  enable_offload: false
+  pipeline_stage_num: 1
+  model:
+    suite: libero

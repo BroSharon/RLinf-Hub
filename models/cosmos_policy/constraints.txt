@@ -1,0 +1,9 @@
+# Tested RLinf CUDA 12 stack; retain installed CUDA-specific wheel variants.
+torch==2.11.0
+torchvision==0.26.0
+torchaudio==2.11.0
+triton==3.6.0
+# Preserve RLinf LIBERO's NumPy ABI and Ray protobuf compatibility.
+numpy<2
+protobuf>=6.33.5,<7
+scikit-image<0.27
