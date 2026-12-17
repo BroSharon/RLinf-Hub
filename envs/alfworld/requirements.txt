@@ -1,0 +1,3 @@
+# Tested with RLinf 4927f14a6682a0201ce744c9a1a980ba992b6f1c.
+alfworld==0.4.2
+textworld[pddl]==1.8.0

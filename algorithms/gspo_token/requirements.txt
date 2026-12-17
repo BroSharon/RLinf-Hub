@@ -1,0 +1,2 @@
+# Tested with RLinf at b5527871e8c46c2e1b8331d6aa2a7563f3bffe91 (microbatch normalization).
+# No additional runtime dependencies beyond the RLinf reasoning environment.

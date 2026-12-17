@@ -1,0 +1,2 @@
+game: ${oc.env:ALFWORLD_DATA}/json_2.1.1/valid_seen/pick_and_place_simple-SprayBottle-None-Toilet-418/trial_T20190906_190942_706186/game.tw-pddl
+max_steps: 50

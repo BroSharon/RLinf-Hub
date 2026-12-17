@@ -1,0 +1,22 @@
+# Tested with RLinf commit 1ddb94fa27ea8447e83f6c11ceb2475ed8cc3c74
+# Load the project build settings: uv --config-file models/cosmos_policy/uv.toml pip install -r models/cosmos_policy/requirements.txt
+-c constraints.txt
+
+# The upstream package is pinned so the adapter and official LIBERO code stay aligned.
+cosmos-policy @ git+https://github.com/NVlabs/cosmos-policy.git@18a2accadf4e7a3531e56754102af5a24d2316da
+
+# Runtime packages used by the adapter and the upstream LIBERO evaluator.
+decord==0.6.0
+pytz
+
+# CUDA 12 core and PyTorch bindings for the tested RLinf environment.
+transformer-engine[pytorch,core_cu12]==2.17.0
+
+# FlashAttention 2 for the tested RLinf PyTorch 2.11 / CUDA 12 environment.
+flash-attn==2.8.3
+
+# Build tools for extensions compiled against the active RLinf environment.
+setuptools>=80.9.0
+wheel
+packaging
+ninja

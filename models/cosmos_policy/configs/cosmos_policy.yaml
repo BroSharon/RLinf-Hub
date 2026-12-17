@@ -1,0 +1,35 @@
+model_type: cosmos_policy
+suite: libero
+# Default Hugging Face assets. Override these paths at launch to use local files.
+model_path: nvidia/Cosmos-Policy-LIBERO-Predict2-2B
+# Model normalization metadata, not a training dataset.
+dataset_stats_path: nvidia/Cosmos-Policy-LIBERO-Predict2-2B/libero_dataset_statistics.json
+t5_text_embeddings_path: nvidia/Cosmos-Policy-LIBERO-Predict2-2B/libero_t5_embeddings.pkl
+
+# Upstream experiment registry name and importable config module path.
+config_name: cosmos_predict2_2b_480p_libero__inference_only
+config_file: cosmos_policy/config/config.py
+
+# The official LIBERO experiment controls inference dtype. The adapter validates BF16.
+precision: bf16
+is_lora: false
+load_to_device: true
+action_dim: 7
+chunk_size: 16
+num_action_chunks: 16
+num_open_loop_steps: ${.num_action_chunks}
+num_denoising_steps_action: 5
+# Observation and normalization fields consumed by the official policy sampler.
+use_wrist_image: true
+use_third_person_image: true
+num_wrist_images: 1
+num_third_person_images: 1
+use_proprio: true
+normalize_proprio: true
+unnormalize_actions: true
+trained_with_image_aug: true
+use_jpeg_compression: true
+use_variance_scale: false
+flip_images: true
+deterministic: true
+seed: 195

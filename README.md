@@ -79,7 +79,9 @@ Each entry is self-contained inside `<category>/<project_name>/`:
 |---|---|---|---|---|
 | [Dr. GRPO](algorithms/dr_grpo/) | [understand-r1-zero](https://github.com/sail-sg/understand-r1-zero) | [@QuincyQAQ](https://github.com/QuincyQAQ) | `main (c554a1a)` | Single-turn math colocated FSDP training via `RLINF_EXT_MODULE` (10-step smoke recipe) |
 | [RLOO](algorithms/rloo/) | [Ahmadian et al., ACL 2024](https://aclanthology.org/2024.acl-long.662/) | [@QuincyQAQ](https://github.com/QuincyQAQ) | `main (c554a1a)` | Single-turn math RLOO sequence objective and on-policy FSDP recipe |
+| [FPO](algorithms/fpo/) | [Flow Matching Policy Gradients](https://flowreinforce.github.io/) | [@BroSharon](https://github.com/BroSharon) | `28dea4ba` | Train a state-based flow policy on MuJoCo-Warp HalfCheetah via `RLINF_EXT_MODULE` |
 | [VLA-MOPD](algorithms/vla_mopd/) | [VLA-MOPD](https://arxiv.org/abs/2611.12286) ([GitHub](https://github.com/yxuan1234/VLA-MOPD)) | [@yxuan1234](https://github.com/yxuan1234) | `main (e33a868eb)` + [RLinf#2079](https://github.com/RLinf/RLinf/pull/2079) | Multi-teacher on-policy flow-ODE distillation for Pi0.5 on LIBERO via `RLINF_EXT_MODULE` |
+| [GSPO-token](algorithms/gspo_token/) | [GSPO §4.3](https://arxiv.org/html/2507.18071v2#S4.SS3) | [@LeongSaifei](https://github.com/LeongSaifei) | `b5527871` | Policy loss supporting sequence-level clipping and per-token advantages, with a single-turn FSDP math recipe |
 | [CISPO](algorithms/cispo/) | [MiniMax-M1](https://arxiv.org/abs/2506.13585) | [@BroSharon](https://github.com/BroSharon) | `ee2cab65` | Clipped importance weights for token-level policy gradients in math reasoning |
 
 ### Models ([`models/`](models/))
@@ -87,6 +89,7 @@ Each entry is self-contained inside `<category>/<project_name>/`:
 | Work | Paper / Upstream | Contributor | RLinf Version | Summary |
 |---|---|---|---|---|
 | [SmolVLA (450M)](models/smolvla/) | [lerobot/smolvla_base](https://huggingface.co/lerobot/smolvla_base) ([LeRobot](https://github.com/huggingface/lerobot)) | [@AsakaTigar](https://github.com/AsakaTigar) | `0.3.0` | Inference-only LeRobot SmolVLA (450M) policy adapter via `RLINF_EXT_MODULE` |
+| [Cosmos Policy Predict2-2B](models/cosmos_policy/) | [NVlabs/cosmos-policy](https://github.com/NVlabs/cosmos-policy) | [@DearFishi](https://github.com/DearFishi), [@Andzy324](https://github.com/Andzy324) | `1ddb94f` | Inference-only LIBERO evaluation with a single-task parity check |
 
 ### Simulators & Benchmarks ([`envs/`](envs/))
 
@@ -96,7 +99,9 @@ Each entry is self-contained inside `<category>/<project_name>/`:
 | [τ²-bench Retail](envs/tau2_bench/) | [τ²-bench](https://github.com/sierra-research/tau2-bench) | [@jeremylyn0001-sudo](https://github.com/jeremylyn0001-sudo) | `28dea4b` | White-Box stateful `ToolWorker`, `AgentLoop` rollout, and synchronous GRPO training for English and Chinese text Retail tasks |
 | [Newton Physics Backend](envs/newton/) | [Newton](https://github.com/newton-physics/newton) | [@AsakaTigar](https://github.com/AsakaTigar) | `v0.4.0` (`28dea4ba`) | Batched sphere simulation with RLinf evaluation and a PPO smoke test |
 | [LocoMuJoCo UnitreeH1](envs/loco_mujoco/) | [LocoMuJoCo](https://github.com/robfiras/loco-mujoco) | [@Andzy324](https://github.com/Andzy324) | `0.3.0` | Single-worker PPO for UnitreeH1 walking imitation on CPU or MuJoCo Warp |
+| [HumanoidMimicGen G1 Push Button](envs/humanoid_mimicgen/) | [HumanoidMimicGen](https://github.com/NVlabs/humanoidmimicgen) | [@Andzy324](https://github.com/Andzy324) | `0.3.0` | Recorded G1 action replay in the native simulator and an RLinf worker |
 | [VLABench](envs/vlabench/) | [OpenMOSS/VLABench](https://github.com/OpenMOSS/VLABench) | [@cyanseek](https://github.com/cyanseek) | `28dea4b` | Language-conditioned flower insertion replay |
+| [ALFWorld](envs/alfworld/) | [alfworld/alfworld](https://github.com/alfworld/alfworld) | [@KITE919](https://github.com/KITE919) | `4927f14` | TextWorld commands and reference solution replay on one CPU worker |
 
 ### Real-World Robots ([`robots/`](robots/))
 

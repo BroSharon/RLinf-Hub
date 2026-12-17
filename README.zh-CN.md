@@ -79,7 +79,9 @@ RLinf-Hub/
 |---|---|---|---|---|
 | [Dr. GRPO](algorithms/dr_grpo/README.zh-CN.md) | [understand-r1-zero](https://github.com/sail-sg/understand-r1-zero) | [@QuincyQAQ](https://github.com/QuincyQAQ) | `main (c554a1a)` | 通过 `RLINF_EXT_MODULE` 接入的单轮数学同卡 FSDP 训练扩展（10 步短测配置） |
 | [RLOO](algorithms/rloo/README.zh-CN.md) | [Ahmadian 等，ACL 2024](https://aclanthology.org/2024.acl-long.662/) | [@QuincyQAQ](https://github.com/QuincyQAQ) | `main (c554a1a)` | 单轮数学推理的留一法序列目标与 on-policy FSDP 配置 |
+| [FPO](algorithms/fpo/README.zh-CN.md) | [Flow Matching Policy Gradients](https://flowreinforce.github.io/) | [@BroSharon](https://github.com/BroSharon) | `28dea4ba` | 通过 `RLINF_EXT_MODULE` 接入 FPO，用 MuJoCo-Warp HalfCheetah 的状态观测训练 flow policy |
 | [VLA-MOPD](algorithms/vla_mopd/README.zh-CN.md) | [VLA-MOPD](https://arxiv.org/abs/2611.12286)（[GitHub](https://github.com/yxuan1234/VLA-MOPD)） | [@yxuan1234](https://github.com/yxuan1234) | `main (e33a868eb)` + [RLinf#2079](https://github.com/RLinf/RLinf/pull/2079) | 基于 `RLINF_EXT_MODULE` 接入的 Pi0.5 LIBERO 多教师在线流匹配蒸馏 |
+| [GSPO-token](algorithms/gspo_token/README.zh-CN.md) | [GSPO 第 4.3 节](https://arxiv.org/html/2507.18071v2#S4.SS3) | [@LeongSaifei](https://github.com/LeongSaifei) | `b5527871` | 支持序列级裁剪与逐 token 优势的策略损失，附单轮数学 FSDP 配置 |
 | [CISPO](algorithms/cispo/README.zh-CN.md) | [MiniMax-M1](https://arxiv.org/abs/2506.13585) | [@BroSharon](https://github.com/BroSharon) | `ee2cab65` | 裁剪重要性权重，计算数学推理的 token 级策略梯度 |
 
 ### 模型（[`models/`](models/)）
@@ -87,6 +89,7 @@ RLinf-Hub/
 | 作品 | 论文 / 上游仓库 | 贡献者 | RLinf 版本 | 简介 |
 |---|---|---|---|---|
 | [SmolVLA (450M)](models/smolvla/README.zh-CN.md) | [lerobot/smolvla_base](https://huggingface.co/lerobot/smolvla_base)（[LeRobot](https://github.com/huggingface/lerobot)） | [@AsakaTigar](https://github.com/AsakaTigar) | `0.3.0` | 基于 `RLINF_EXT_MODULE` 接入的上游 LeRobot SmolVLA (450M) 推理适配器 |
+| [Cosmos Policy Predict2-2B](models/cosmos_policy/README.zh-CN.md) | [NVlabs/cosmos-policy](https://github.com/NVlabs/cosmos-policy) | [@DearFishi](https://github.com/DearFishi), [@Andzy324](https://github.com/Andzy324) | `1ddb94f` | LIBERO 评测仅支持推理，含单任务对照验证 |
 
 ### 仿真器与基准（[`envs/`](envs/)）
 
@@ -96,7 +99,9 @@ RLinf-Hub/
 | [τ²-bench Retail](envs/tau2_bench/README.zh-CN.md) | [τ²-bench](https://github.com/sierra-research/tau2-bench) | [@jeremylyn0001-sudo](https://github.com/jeremylyn0001-sudo) | `28dea4b` | 面向中英文文字 Retail 任务的 White-Box 有状态 `ToolWorker`、`AgentLoop` rollout 与同步 GRPO 训练 |
 | [Newton 物理后端](envs/newton/README.zh-CN.md) | [Newton](https://github.com/newton-physics/newton) | [@AsakaTigar](https://github.com/AsakaTigar) | `v0.4.0` (`28dea4ba`) | 用 Newton 批量仿真球体，支持 RLinf 评估和 PPO 短测 |
 | [LocoMuJoCo UnitreeH1](envs/loco_mujoco/README.zh-CN.md) | [LocoMuJoCo](https://github.com/robfiras/loco-mujoco) | [@Andzy324](https://github.com/Andzy324) | `0.3.0` | 在 CPU 或 MuJoCo Warp 上用单个 worker 运行 PPO，训练 UnitreeH1 的行走模仿策略 |
+| [HumanoidMimicGen G1 按钮任务](envs/humanoid_mimicgen/README.zh-CN.md) | [HumanoidMimicGen](https://github.com/NVlabs/humanoidmimicgen) | [@Andzy324](https://github.com/Andzy324) | `0.3.0` | 对照原生环境与 RLinf worker 的 G1 动作回放 |
 | [VLABench](envs/vlabench/README.zh-CN.md) | [OpenMOSS/VLABench](https://github.com/OpenMOSS/VLABench) | [@cyanseek](https://github.com/cyanseek) | `28dea4b` | 语言指令插花场景回放 |
+| [ALFWorld](envs/alfworld/README.zh-CN.md) | [alfworld/alfworld](https://github.com/alfworld/alfworld) | [@KITE919](https://github.com/KITE919) | `4927f14` | 在单个 CPU worker 上执行 TextWorld 指令、回放参考解法 |
 
 ### 真机机器人（[`robots/`](robots/)）
 

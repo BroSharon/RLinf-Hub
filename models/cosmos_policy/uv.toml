@@ -1,0 +1,23 @@
+# Cosmos Policy's CUDA 12 extensions must use RLinf's active PyTorch.
+[pip]
+no-build-isolation-package = ["flash-attn", "transformer-engine-torch"]
+
+[pip.extra-build-variables]
+flash-attn = { FLASH_ATTENTION_FORCE_BUILD = "TRUE", MAX_JOBS = "4" }
+transformer-engine-torch = { NVTE_PYTORCH_FORCE_BUILD = "TRUE", MAX_JOBS = "4", NVTE_BUILD_THREADS_PER_JOB = "1" }
+
+# TE 2.17.0's PyTorch sdist declares a CUDA 13 core unconditionally.
+# Keep its other published requirements and select the CUDA 12 core used here.
+[[pip.dependency-metadata]]
+name = "transformer-engine-torch"
+version = "2.17.0"
+requires-dist = [
+  "torch>=2.1",
+  "einops",
+  "onnxscript",
+  "onnx",
+  "packaging",
+  "pydantic",
+  "nvdlfw-inspect",
+  "transformer-engine-cu12==2.17.0",
+]

@@ -1,0 +1,2 @@
+# RLinf commit 28dea4ba95a40111eb9e2c227d86fb63d329d083.
+# Install the RLinf embodied environment with --env mujoco_warp.

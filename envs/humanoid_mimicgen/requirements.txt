@@ -1,0 +1,4 @@
+# Tested with rlinf==0.3.0
+humanoidmimicgen[wbc-replay] @ git+https://github.com/NVlabs/humanoidmimicgen.git@d82844dcec242c82d6b82628ccc45933c3ad5cbd
+# The datasets 3.6.0 stack uses PyExtensionType, removed in PyArrow 21.
+pyarrow==19.0.1
