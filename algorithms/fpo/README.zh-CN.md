@@ -8,7 +8,7 @@
 
 ## 适用范围
 
-本示例使用单卡训练。策略每步读取 17 个状态量，输出一个有界的六维动作（`num_action_chunks=1`）。保留 `algorithm.logprob_type=null`，以免提前合并各组分数。策略不估计熵，需保持 `entropy_bonus=0`。
+本示例使用单卡训练。策略每步读取 17 个状态量，输出一个有界的六维动作（`actor.model.num_action_chunks=1`）。保留 `algorithm.logprob_type=null`，以免提前合并各组分数。策略不估计熵，需保持 `algorithm.entropy_bonus=0`。
 
 训练采样温度为 1.0，确定性评估从零噪声开始。下文的短测验证训练与评估流程。比较收敛表现还需要用多个随机种子做更长时间的训练。
 
@@ -118,9 +118,10 @@ python -m pytest -q "$FPO_PROJECT/tests"
 
 ### CPU 仿真
 
-在 CPU 环境中运行单进程 HalfCheetah 对照实验。脚本从[训练配置](configs/mujoco_warp_fpo.yaml)读取模型和优化器参数。模型种子为 1234，环境种子为 42。每种策略各采样 384 个训练步，执行 12 次 AdamW 更新。
+激活 CPU 环境并运行单进程 HalfCheetah 对照实验。脚本从[训练配置](configs/mujoco_warp_fpo.yaml)读取模型和优化器参数。模型种子为 1234，环境种子为 42。每种策略各采样 384 个训练步，执行 12 次 AdamW 更新。
 
 ```bash
+source .venv-fpo-cpu/bin/activate
 mkdir -p results &&
   (cd results && python "$FPO_PROJECT/tests/cpu_benchmark.py" --output cpu-comparison.json)
 ```

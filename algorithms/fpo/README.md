@@ -8,7 +8,7 @@ The actor scores the same action under the old and new policies using the same n
 
 ## Scope
 
-This single-GPU example takes 17 state values and returns one bounded six-dimensional action per step (`num_action_chunks=1`). Keep `algorithm.logprob_type=null` to preserve individual probe scores and `entropy_bonus=0` because the policy has no entropy estimator.
+This single-GPU example takes 17 state values and returns one bounded six-dimensional action per step (`actor.model.num_action_chunks=1`). Keep `algorithm.logprob_type=null` to preserve individual probe scores and `algorithm.entropy_bonus=0` because the policy has no entropy estimator.
 
 Sampling uses temperature 1.0. Deterministic evaluation starts from zero noise. The short runs below verify training and evaluation. Measuring convergence requires longer runs across multiple seeds.
 
@@ -118,9 +118,10 @@ Both policies used environment seed 42 and `actor.seed=1234` for minibatch shuff
 
 ### CPU simulation
 
-With the CPU environment active, run the single-process HalfCheetah comparison. The script reads the model and optimizer settings from [the training config](configs/mujoco_warp_fpo.yaml). It uses model seed 1234 and environment seed 42. Each policy collects 384 training steps and takes 12 AdamW updates.
+Activate the CPU environment and run the single-process HalfCheetah comparison. The script reads the model and optimizer settings from [the training config](configs/mujoco_warp_fpo.yaml). It uses model seed 1234 and environment seed 42. Each policy collects 384 training steps and takes 12 AdamW updates.
 
 ```bash
+source .venv-fpo-cpu/bin/activate
 mkdir -p results &&
   (cd results && python "$FPO_PROJECT/tests/cpu_benchmark.py" --output cpu-comparison.json)
 ```
