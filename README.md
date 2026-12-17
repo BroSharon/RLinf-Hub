@@ -98,6 +98,7 @@ Each entry is self-contained inside `<category>/<project_name>/`:
 | [LocoMuJoCo UnitreeH1](envs/loco_mujoco/) | [LocoMuJoCo](https://github.com/robfiras/loco-mujoco) | [@Andzy324](https://github.com/Andzy324) | `0.3.0` | Single-worker PPO for UnitreeH1 walking imitation on CPU or MuJoCo Warp |
 | [HumanoidMimicGen G1 Push Button](envs/humanoid_mimicgen/) | [HumanoidMimicGen](https://github.com/NVlabs/humanoidmimicgen) | [@Andzy324](https://github.com/Andzy324) | `0.3.0` | Recorded G1 action replay in the native simulator and an RLinf worker |
 | [VLABench](envs/vlabench/) | [OpenMOSS/VLABench](https://github.com/OpenMOSS/VLABench) | [@cyanseek](https://github.com/cyanseek) | `28dea4b` | Language-conditioned flower insertion replay |
+| [ALFWorld](envs/alfworld/) | [alfworld/alfworld](https://github.com/alfworld/alfworld) | [@KITE919](https://github.com/KITE919) | `4927f14` | TextWorld commands and reference solution replay on one CPU worker |
 
 ### Real-World Robots ([`robots/`](robots/))
 
