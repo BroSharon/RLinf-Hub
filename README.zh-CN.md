@@ -79,6 +79,7 @@ RLinf-Hub/
 |---|---|---|---|---|
 | [Dr. GRPO](algorithms/dr_grpo/README.zh-CN.md) | [understand-r1-zero](https://github.com/sail-sg/understand-r1-zero) | [@QuincyQAQ](https://github.com/QuincyQAQ) | `main (c554a1a)` | 通过 `RLINF_EXT_MODULE` 接入的单轮数学同卡 FSDP 训练扩展（10 步短测配置） |
 | [RLOO](algorithms/rloo/README.zh-CN.md) | [Ahmadian 等，ACL 2024](https://aclanthology.org/2024.acl-long.662/) | [@QuincyQAQ](https://github.com/QuincyQAQ) | `main (c554a1a)` | 单轮数学推理的留一法序列目标与 on-policy FSDP 配置 |
+| [FPO](algorithms/fpo/README.zh-CN.md) | [Flow Matching Policy Gradients](https://flowreinforce.github.io/) | [@BroSharon](https://github.com/BroSharon) | `28dea4ba` | 通过 `RLINF_EXT_MODULE` 接入 FPO，用 MuJoCo-Warp HalfCheetah 的状态观测训练 flow policy |
 | [VLA-MOPD](algorithms/vla_mopd/README.zh-CN.md) | [VLA-MOPD](https://arxiv.org/abs/2611.12286)（[GitHub](https://github.com/yxuan1234/VLA-MOPD)） | [@yxuan1234](https://github.com/yxuan1234) | `main (e33a868eb)` + [RLinf#2079](https://github.com/RLinf/RLinf/pull/2079) | 基于 `RLINF_EXT_MODULE` 接入的 Pi0.5 LIBERO 多教师在线流匹配蒸馏 |
 | [GSPO-token](algorithms/gspo_token/README.zh-CN.md) | [GSPO 第 4.3 节](https://arxiv.org/html/2507.18071v2#S4.SS3) | [@LeongSaifei](https://github.com/LeongSaifei) | `b5527871` | 支持序列级裁剪与逐 token 优势的策略损失，附单轮数学 FSDP 配置 |
 

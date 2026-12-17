@@ -79,6 +79,7 @@ Each entry is self-contained inside `<category>/<project_name>/`:
 |---|---|---|---|---|
 | [Dr. GRPO](algorithms/dr_grpo/) | [understand-r1-zero](https://github.com/sail-sg/understand-r1-zero) | [@QuincyQAQ](https://github.com/QuincyQAQ) | `main (c554a1a)` | Single-turn math colocated FSDP training via `RLINF_EXT_MODULE` (10-step smoke recipe) |
 | [RLOO](algorithms/rloo/) | [Ahmadian et al., ACL 2024](https://aclanthology.org/2024.acl-long.662/) | [@QuincyQAQ](https://github.com/QuincyQAQ) | `main (c554a1a)` | Single-turn math RLOO sequence objective and on-policy FSDP recipe |
+| [FPO](algorithms/fpo/) | [Flow Matching Policy Gradients](https://flowreinforce.github.io/) | [@BroSharon](https://github.com/BroSharon) | `28dea4ba` | Train a state-based flow policy on MuJoCo-Warp HalfCheetah via `RLINF_EXT_MODULE` |
 | [VLA-MOPD](algorithms/vla_mopd/) | [VLA-MOPD](https://arxiv.org/abs/2611.12286) ([GitHub](https://github.com/yxuan1234/VLA-MOPD)) | [@yxuan1234](https://github.com/yxuan1234) | `main (e33a868eb)` + [RLinf#2079](https://github.com/RLinf/RLinf/pull/2079) | Multi-teacher on-policy flow-ODE distillation for Pi0.5 on LIBERO via `RLINF_EXT_MODULE` |
 | [GSPO-token](algorithms/gspo_token/) | [GSPO §4.3](https://arxiv.org/html/2507.18071v2#S4.SS3) | [@LeongSaifei](https://github.com/LeongSaifei) | `b5527871` | Policy loss supporting sequence-level clipping and per-token advantages, with a single-turn FSDP math recipe |
 
