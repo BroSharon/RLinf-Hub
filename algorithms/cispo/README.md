@@ -43,7 +43,7 @@ Run the offline CPU tests in the activated environment. They check RLinf’s los
 python -m pytest -q "$CISPO_DIR/tests"
 ```
 
-In a separate CPU-only environment with PyTorch 2.8.0, all 10 tests passed on both the pinned revision and [RLinf 28dea4ba](https://github.com/RLinf/RLinf/tree/28dea4ba95a40111eb9e2c227d86fb63d329d083).
+In a separate CPU-only environment with PyTorch 2.8.0, all 11 tests passed on both the pinned revision and [RLinf 28dea4ba](https://github.com/RLinf/RLinf/tree/28dea4ba95a40111eb9e2c227d86fb63d329d083).
 
 The author also ran a separate local Ray check. An RLinf worker loaded CISPO and updated a two-output linear policy. The weight gradient had L2 norm 0.50 and the SGD step changed the weights by 0.05 in L2 norm.
 

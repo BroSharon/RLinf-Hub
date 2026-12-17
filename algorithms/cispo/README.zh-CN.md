@@ -43,7 +43,7 @@ export RLINF_EXT_MODULE=cispo
 python -m pytest -q "$CISPO_DIR/tests"
 ```
 
-在独立的 PyTorch 2.8.0 纯 CPU 环境下，上述固定版本和 [RLinf 28dea4ba](https://github.com/RLinf/RLinf/tree/28dea4ba95a40111eb9e2c227d86fb63d329d083) 均通过了全部 10 项测试。
+在独立的 PyTorch 2.8.0 纯 CPU 环境下，上述固定版本和 [RLinf 28dea4ba](https://github.com/RLinf/RLinf/tree/28dea4ba95a40111eb9e2c227d86fb63d329d083) 均通过了全部 11 项测试。
 
 作者另行在本地用 Ray 验证了扩展加载和参数更新。RLinf worker 加载 CISPO 后更新了双输出线性策略。权重梯度的 L2 范数为 0.50，SGD 更新前后权重差的 L2 范数为 0.05。
 
