@@ -28,6 +28,7 @@ def compute_cispo_loss(
     loss_agg_func: Callable[[torch.Tensor, torch.Tensor], torch.Tensor] = masked_mean,
     clip_log_ratio_min: float | None = None,
     clip_log_ratio_max: float | None = None,
+    task_type: str = "reasoning",
     **kwargs: object,
 ) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
     """Weight response-token log probabilities by detached, clipped importance ratios.
@@ -42,11 +43,16 @@ def compute_cispo_loss(
         loss_agg_func: RLinf reduction over the selected tokens.
         clip_log_ratio_min: Optional lower bound before exponentiating the log ratio.
         clip_log_ratio_max: Optional upper bound before exponentiating the log ratio.
+        task_type: RLinf task type; only ``"reasoning"`` is supported.
         **kwargs: Additional dispatcher and actor options.
 
     Returns:
         The scalar loss and detached metrics over valid tokens.
     """
+    if task_type != "reasoning":
+        raise NotImplementedError(
+            f"CISPO policy loss only supports task_type='reasoning', got {task_type!r}."
+        )
     valid_logprobs = torch.where(loss_mask, logprobs, 0.0)
     with torch.no_grad():
         log_ratio = torch.where(loss_mask, logprobs - old_logprobs, 0.0)

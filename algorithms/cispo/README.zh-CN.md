@@ -2,7 +2,7 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-[Clipped IS-weight Policy Optimization（CISPO）](https://arxiv.org/html/2506.13585v1#S3.S1) 为 [RLinf ee2cab65](https://github.com/RLinf/RLinf/tree/ee2cab65adfc836305b258da44fab2679179e1ae) 的数学推理训练提供 token 级策略损失。[单卡短测](configs/cispo-math-fsdp.yaml) 使用 FSDP actor 和 vLLM rollout，在支持 BF16 的 NVIDIA GPU 上跑 8 个批次，验证训练流程和参数更新。要比较 CISPO 与 GRPO 或 PPO 的推理准确率，需另做评测。
+[Clipped IS-weight Policy Optimization（CISPO）](https://arxiv.org/html/2506.13585v1#S3.S1)为 [RLinf ee2cab65](https://github.com/RLinf/RLinf/tree/ee2cab65adfc836305b258da44fab2679179e1ae) 的数学推理训练提供 token 级策略损失。[单卡短测](configs/cispo-math-fsdp.yaml)使用 FSDP actor 和 vLLM rollout，在支持 BF16 的 NVIDIA GPU 上跑 8 个批次，验证训练流程和参数更新。要比较 CISPO 与 GRPO 或 PPO 的推理准确率，需另做评测。
 
 本示例使用 RLinf 的数学奖励函数，设置 `adv_type=grpo` 和 `loss_type=cispo`。每个生成 token 的权重取当前策略与旧策略的概率比。若设置了 `clip_log_ratio_min` 或 `clip_log_ratio_max`，CISPO 会先限制对数概率比的范围，再取指数。
 
@@ -81,6 +81,6 @@ python "$RLINF_PATH/examples/reasoning/main_grpo.py" \
 
 主进程日志保存在 `$CISPO_RUN_DIR/results/cispo-math/log/main.log`。确认同一实验目录下生成了 `checkpoints/global_step_8/actor`。在 TensorBoard 中检查 `actor/training/actor/policy_loss` 是否为有限值。若 `actor/training/actor/grad_norm` 为有限正数，说明该次更新收到了梯度信号。同一道题的回答若得分相同，组内 GRPO 优势均为零。
 
-在一张 48 GB 的 NVIDIA A40 上，此前的短测用时 10 分 31 秒，完成了八个 rollout 批次。第 8 批的检查点记录了 32 次 Adam 更新。与初始权重相比，第一层注意力的查询投影权重变化量的 L2 范数为 0.01803，该参数的 Adam 二阶矩最大值为 2.58 × 10⁻⁸。
+在一张 48 GB 的 NVIDIA A40 上，此前的短测用时 10 分 31 秒，完成了八个 rollout 批次。第 8 批的 checkpoint 记录了 32 次 Adam 更新。与初始权重相比，第一层注意力的查询投影权重变化量的 L2 范数为 0.01803，该参数的 Adam 二阶矩最大值为 2.58 × 10⁻⁸。
 
 最后一批的更新已保存到 checkpoint，未写入 TensorBoard。已记录的 28 个 minibatch 中，4 个的梯度范数大于零，最大值为 1.5308。所有已记录的策略损失均为有限值。

@@ -205,3 +205,19 @@ def test_grpo_rewards_drive_a_policy_update():
     updated_logprobs = logits.detach().log_softmax(dim=-1)[tokens]
     assert (updated_logprobs[0] > old_logprobs[0]).all()
     assert (updated_logprobs[1] < old_logprobs[1]).all()
+
+
+def test_unsupported_task_type_raises():
+    tensor = torch.zeros(1, 1)
+    with pytest.raises(NotImplementedError, match="task_type='reasoning'"):
+        policy_loss(
+            task_type="embodied",
+            loss_type="cispo",
+            logprobs=tensor,
+            old_logprobs=tensor,
+            advantages=tensor,
+            clip_ratio_low=0.25,
+            clip_ratio_high=0.5,
+            loss_mask=torch.ones_like(tensor, dtype=torch.bool),
+            loss_agg_func=get_loss_agg_func("token-mean"),
+        )
